@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/boxctl-io/boxctl-images/imagecatalog"
-	"github.com/boxctl-io/boxctl-images/objectstore"
+	"github.com/cdalar/onctl-images/imagecatalog"
+	"github.com/cdalar/onctl-images/objectstore"
 )
 
 // TestRepoImagesValid is the gate on images/: every definition in the

@@ -18,8 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/boxctl-io/boxctl-images/imagecatalog"
-	"github.com/boxctl-io/boxctl-images/objectstore"
+	"github.com/cdalar/onctl-images/imagecatalog"
+	"github.com/cdalar/onctl-images/objectstore"
 )
 
 // store is the slice of objectstore.Store publishing needs, so tests can

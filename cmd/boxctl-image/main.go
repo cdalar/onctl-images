@@ -26,8 +26,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/boxctl-io/boxctl-images/imagecatalog"
-	"github.com/boxctl-io/boxctl-images/objectstore"
+	"github.com/cdalar/onctl-images/imagecatalog"
+	"github.com/cdalar/onctl-images/objectstore"
 )
 
 const usage = `usage:
@@ -40,7 +40,7 @@ const usage = `usage:
   boxctl-image publish-bundle <file>
 
 publish and publish-bundle read CF_ACCESS_KEY, CF_SECRET_ACCESS_KEY and CF_S3_ENDPOINT, and
-CF_BUCKET (default boxctl-vms). For a store other than R2, CF_S3_REGION sets the signing
+CF_BUCKET (default onctl-images). For a store other than R2, CF_S3_REGION sets the signing
 region (default auto) and CF_S3_PATH_STYLE=true addresses the bucket by path.
 `
 
@@ -228,7 +228,7 @@ func runPublish(args []string) error {
 func storeFromEnv() (*objectstore.Store, error) {
 	bucket := os.Getenv("CF_BUCKET")
 	if bucket == "" {
-		bucket = "boxctl-vms"
+		bucket = "onctl-images"
 	}
 	pathStyle := false
 	if v := os.Getenv("CF_S3_PATH_STYLE"); v != "" {

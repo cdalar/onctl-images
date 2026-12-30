@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/boxctl-io/boxctl-images/imagecatalog"
+	"github.com/cdalar/onctl-images/imagecatalog"
 )
 
 // validate checks every definition and the rules across them, plus how

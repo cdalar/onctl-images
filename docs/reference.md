@@ -1,6 +1,6 @@
-# boxctl-images reference
+# onctl-images reference
 
-The images a [boxctl](https://boxctl.io) box boots, and `boxctl-image`,
+The images an [onctl](https://onctl.sh) box boots, and `boxctl-image`,
 the tool that builds and publishes them. One home for everything that
 consumes them:
 
@@ -10,15 +10,17 @@ consumes them:
 - **The boxctl-vms server** imports [`imagecatalog`](../imagecatalog) to read
   the published catalog, and [`objectstore`](../objectstore) to reach R2.
 - **onctl's `ac` provider** (Apple containers on a Mac) runs
-  `claude-agent` as an OCI image, `ghcr.io/boxctl-io/claude-agent`, built
+  `claude-agent` as an OCI image, `ghcr.io/cdalar/claude-agent`, built
   for amd64 and arm64 by `publish-oci-images.yml` from the same Dockerfile;
-  `ghcr.io/boxctl-io/claude-agent-go` is published the same way, for a Go
-  project (`onctl -p ac claude --image ghcr.io/boxctl-io/claude-agent-go`).
+  `ghcr.io/cdalar/claude-agent-go` is published the same way, for a Go
+  project (`onctl -p ac claude --image ghcr.io/cdalar/claude-agent-go`).
 
 The short version, with download links, is the [README](../README.md).
-CI also publishes the Dockerfile-built images and the kernel to a public
-bucket, `https://images.boxctl.io` -- the same publish run a second time
-([`plans/public-images.md`](plans/public-images.md)).
+CI publishes the Dockerfile-built images and the kernel to the public
+bucket behind `https://images.onctl.sh`
+([`plans/public-images.md`](plans/public-images.md)). This repository
+was copied from [boxctl-io/boxctl-images](https://github.com/boxctl-io/boxctl-images)
+with its history; boxctl keeps publishing its own images from there.
 
 This used to be part of [boxctl-vms](https://github.com/cdalar/boxctl-vms)
 (`images/`, `cmd/boxctl-image`, `internal/imagecatalog`); the history
@@ -125,7 +127,7 @@ still has its own list of base images.
 -bake-only /tmp/bake.json` writes the `docker buildx bake` file `build`
 generates and stops. `publish-oci-images.yml` uses it to build
 `claude-agent` for `linux/amd64` and `linux/arm64` and push it to
-`ghcr.io/boxctl-io/claude-agent` -- the same Dockerfile as the box image,
+`ghcr.io/cdalar/claude-agent` -- the same Dockerfile as the box image,
 as a container image for runtimes that take one (onctl's `ac` provider
 runs it as an Apple container, with sshd, tmux (or herdr), git, gh and
 Claude Code ready instead of installed on every new sandbox).

@@ -66,28 +66,18 @@ jobs:
           test "$size" -gt 10000000 || { echo "FAIL: $KERNEL is only $size bytes" >&2; exit 1; }
           echo "OK: $KERNEL is an ELF vmlinux of $size bytes"
 
-      - name: Publish kernel to R2
+      - name: Publish kernel
+        # Uploads it by sha and writes catalog/boxctl-kernel.json (and
+        # catalog/onctl-kernel.json) to the bucket behind images.onctl.sh;
+        # the images don't boot without it. See docs/plans/image-catalog.md.
         env:
           CF_ACCESS_KEY: ${{ secrets.CF_ACCESS_KEY }}
           CF_SECRET_ACCESS_KEY: ${{ secrets.CF_SECRET_ACCESS_KEY }}
-          CF_S3_ENDPOINT: ${{ secrets.CF_S3_ENDPOINT }}
-        # Uploads it by sha and writes catalog/boxctl-kernel.json -- see
-        # docs/plans/image-catalog.md.
-        run: sudo --preserve-env=CF_ACCESS_KEY,CF_SECRET_ACCESS_KEY,CF_S3_ENDPOINT "$RUNNER_TEMP/boxctl-image" publish boxctl-kernel -git-sha "$GITHUB_SHA"
-
-      - name: Publish kernel to the public bucket
-        # The public images (docs/plans/public-images.md) don't boot
-        # without it. Off until PUBLIC_IMAGES_BUCKET is set.
-        if: vars.PUBLIC_IMAGES_BUCKET != ''
-        env:
-          CF_BUCKET: ${{ vars.PUBLIC_IMAGES_BUCKET }}
-          CF_ACCESS_KEY: ${{ secrets.PUBLIC_IMAGES_ACCESS_KEY }}
-          CF_SECRET_ACCESS_KEY: ${{ secrets.PUBLIC_IMAGES_SECRET_ACCESS_KEY }}
           CF_S3_ENDPOINT: ${{ secrets.CF_S3_ENDPOINT }}
         # Twice: onctl asks for it as onctl-kernel, and its releases up to
         # v0.1.46 as boxctl-kernel.
         run: |
           set -euo pipefail
-          publish() { sudo --preserve-env=CF_BUCKET,CF_ACCESS_KEY,CF_SECRET_ACCESS_KEY,CF_S3_ENDPOINT "$RUNNER_TEMP/boxctl-image" publish boxctl-kernel -git-sha "$GITHUB_SHA" "$@"; }
+          publish() { sudo --preserve-env=CF_ACCESS_KEY,CF_SECRET_ACCESS_KEY,CF_S3_ENDPOINT "$RUNNER_TEMP/boxctl-image" publish boxctl-kernel -git-sha "$GITHUB_SHA" "$@"; }
           publish
           publish -as onctl-kernel

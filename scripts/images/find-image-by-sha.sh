@@ -27,7 +27,7 @@ set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ENV_FILE="$SCRIPT_DIR/.env.local"
-BUCKET="${CF_BUCKET:-boxctl-vms}"
+BUCKET="${CF_BUCKET:-onctl-images}"
 
 say() { echo "[find-image-by-sha] $*" >&2; }
 

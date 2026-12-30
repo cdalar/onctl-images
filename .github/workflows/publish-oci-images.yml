@@ -1,7 +1,7 @@
 name: publish-oci-images
 
 # Publishes images/claude-agent and images/claude-agent-go as OCI images,
-# ghcr.io/boxctl-io/claude-agent and ghcr.io/boxctl-io/claude-agent-go,
+# ghcr.io/cdalar/claude-agent and ghcr.io/cdalar/claude-agent-go,
 # for linux/amd64 and linux/arm64. build-fc-images.yml turns the same
 # Dockerfiles into the ext4 rootfs Firecracker boxes boot and is unchanged;
 # this is for runtimes that take a container image instead -- onctl's ac
@@ -37,7 +37,7 @@ env:
   # The image whose bake file has every target; the others are its stages.
   IMAGE: claude-agent-go
   IMAGES: claude-agent claude-agent-go
-  REGISTRY: ghcr.io/boxctl-io
+  REGISTRY: ghcr.io/cdalar
 
 jobs:
   build-and-push:

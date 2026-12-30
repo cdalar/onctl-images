@@ -17,7 +17,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/boxctl-io/boxctl-images/imagecatalog"
+	"github.com/cdalar/onctl-images/imagecatalog"
 )
 
 // Building an image from images/<name>/Dockerfile (see

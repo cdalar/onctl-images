@@ -15,7 +15,7 @@
 # its own install when `claude` is already there, and the installed copy
 # keeps itself updated.
 #
-# Also published as an OCI image, ghcr.io/boxctl-io/claude-agent (amd64 and
+# Also published as an OCI image, ghcr.io/cdalar/claude-agent (amd64 and
 # arm64; .github/workflows/publish-oci-images.yml), for onctl's ac
 # provider, which runs it as an Apple container.
 FROM debian-slim

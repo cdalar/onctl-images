@@ -7,7 +7,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/boxctl-io/boxctl-images/imagecatalog"
+	"github.com/cdalar/onctl-images/imagecatalog"
 )
 
 // matrixEntry is one build-fc-images.yml job. Rebuild false means only
