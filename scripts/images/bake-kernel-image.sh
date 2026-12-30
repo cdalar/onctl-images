@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the Firecracker guest kernel every boxctl box boots
-# (/opt/fc/images/boxctl-kernel.vmlinux, passed as `onctl create
+# (/opt/fc/images/onctl-kernel.vmlinux, passed as `onctl create
 # --kernel-image` by internal/vm/service.go's Create).
 #
 # Until this existed, boxes booted whatever kernel the host's own onctl.yaml
@@ -38,7 +38,7 @@
 # compiles), e.g. the build-fc-kernel workflow's onctl-4 runner, or aimax:
 #   sudo bash scripts/images/bake-kernel-image.sh
 # CONFIG_ONLY=1 stops after the config verification (a minute, not 15).
-# Then `boxctl-image publish boxctl-kernel` uploads it; hosts pick it up through the
+# Then `boxctl-image publish onctl-kernel` uploads it; hosts pick it up through the
 # controller's image sync (it's in MissingImages like the rootfs images).
 # Build time: ~10-15 min on 12 cores.
 set -euo pipefail
@@ -52,8 +52,8 @@ set -euo pipefail
 # ended 2026-09-02), and needs Firecracker v1.16.1 on the host.
 KERNEL_SERIES="${KERNEL_SERIES:-6.18}"
 OUTPUT_DIR="${OUTPUT_DIR:-/opt/fc/images}"
-OUTPUT="$OUTPUT_DIR/boxctl-kernel.vmlinux"
-BUILD_DIR=$(mktemp -d /tmp/boxctl-kernel-build.XXXXXX)
+OUTPUT="$OUTPUT_DIR/onctl-kernel.vmlinux"
+BUILD_DIR=$(mktemp -d /tmp/onctl-kernel-build.XXXXXX)
 trap 'rm -rf "$BUILD_DIR"' EXIT
 
 T0=$(date +%s)

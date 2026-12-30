@@ -51,7 +51,7 @@ func TestPlanMatrix(t *testing.T) {
 		"one definition":                       {[]string{"images/vscode/image.json"}, "vscode:false"},
 		"both":                                 {[]string{"images/vscode/image.json", "images/vscode/Dockerfile"}, "vscode:true"},
 		"desktop, and vscode FROM it":          {[]string{"images/desktop/vncserver@.service"}, "desktop:true,vscode:true"},
-		"kernel isn't built":                   {[]string{"scripts/images/bake-kernel-image.sh", "images/boxctl-kernel/image.json"}, ""},
+		"kernel isn't built":                   {[]string{"scripts/images/bake-kernel-image.sh", "images/onctl-kernel/image.json"}, ""},
 		"unrelated":                            {[]string{"README.md"}, ""},
 		"a Dockerfile, and what is FROM it":    {[]string{"images/debian-slim/Dockerfile"}, "claude-agent:true,claude-agent-go:true,debian-slim:true,openai-agents:true,opencode-local:true"},
 		"only the image FROM another":          {[]string{"images/claude-agent/Dockerfile"}, "claude-agent:true,claude-agent-go:true"},
@@ -95,7 +95,7 @@ func TestMatrixFor(t *testing.T) {
 	if names(got) != "vscode:true,debian-slim:true" {
 		t.Fatalf("got %s", names(got))
 	}
-	for _, bad := range []string{"nope", "boxctl-kernel"} {
+	for _, bad := range []string{"nope", "onctl-kernel"} {
 		if _, err := matrixFor(d, []string{bad}); err == nil {
 			t.Errorf("%q accepted", bad)
 		}
@@ -185,58 +185,6 @@ func TestPublishWritesTheIndex(t *testing.T) {
 	}
 	if got := strings.Join(idx.Images, ","); got != "debian-slim,ubuntu-26.04" {
 		t.Errorf("index lists %q, want the two images with manifests, sorted", got)
-	}
-}
-
-// TestPublishAs: onctl asks the catalog for the kernel as onctl-kernel, and
-// released onctl versions as boxctl-kernel. Both names have to hold the
-// same kernel, each with its own manifest and object, and publishing one
-// must leave the other's alone.
-func TestPublishAs(t *testing.T) {
-	s := newMemStore()
-	p := testPublisher(s)
-	ctx := context.Background()
-	kernel := find(t, "boxctl-kernel")
-	img := writeImage(t, "vmlinux")
-	old, err := p.publish(ctx, publishRequest{def: kernel, imagePath: img})
-	if err != nil {
-		t.Fatal(err)
-	}
-	oldManifest := string(s.objects[imagecatalog.ManifestKey("boxctl-kernel")])
-
-	as, err := publishedAs(kernel, "onctl-kernel")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := p.publish(ctx, publishRequest{def: as, imagePath: img})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if m.Name != "onctl-kernel" || m.Kind != imagecatalog.KindKernel || m.Current.SHA256 != old.Current.SHA256 {
-		t.Errorf("published %s (%s) %s, want onctl-kernel, a kernel, with boxctl-kernel's sha256 %s", m.Name, m.Kind, m.Current.SHA256, old.Current.SHA256)
-	}
-	if m.Current.Key != "kernel/latest/onctl-kernel.vmlinux.zst" {
-		t.Errorf("its object is %s, want one under its own name", m.Current.Key)
-	}
-	if _, ok := s.objects[m.Current.Key]; !ok {
-		t.Errorf("the manifest names %s, which isn't in the bucket", m.Current.Key)
-	}
-	if got := string(s.objects[imagecatalog.ManifestKey("boxctl-kernel")]); got != oldManifest {
-		t.Errorf("boxctl-kernel's manifest changed:\n%s", got)
-	}
-	var idx imagecatalog.Index
-	if err := json.Unmarshal(s.objects[imagecatalog.IndexKey], &idx); err != nil {
-		t.Fatalf("index: %v", err)
-	}
-	if got := strings.Join(idx.Images, ","); got != "boxctl-kernel,onctl-kernel" {
-		t.Errorf("index lists %q, want both names", got)
-	}
-
-	if _, err := publishedAs(kernel, "Not A Name"); err == nil {
-		t.Error("a name the catalog can't hold was accepted")
-	}
-	if same, _ := publishedAs(kernel, ""); same.Name != "boxctl-kernel" {
-		t.Errorf("without -as it is published as %s", same.Name)
 	}
 }
 

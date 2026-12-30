@@ -19,7 +19,7 @@ func rootfs(name string) Definition {
 }
 
 func kernel() Definition {
-	return Definition{Name: "boxctl-kernel", Kind: KindKernel, Provider: ProviderFC, Source: SourceBaked, Features: []string{}, Status: StatusAvailable}
+	return Definition{Name: "onctl-kernel", Kind: KindKernel, Provider: ProviderFC, Source: SourceBaked, Features: []string{}, Status: StatusAvailable}
 }
 
 func sha(c byte) string { return strings.Repeat(string(c), 64) }
@@ -48,7 +48,7 @@ func TestPathsAndKeysMatchWhatHostsAndR2AlreadyHold(t *testing.T) {
 	}{
 		{rootfs("debian-slim"), "/opt/fc/images/debian-slim.ext4", "images/latest/debian-slim.ext4.zst"},
 		{rootfs("ubuntu-26.04"), "/opt/fc/images/ubuntu-26.04.ext4", "images/latest/ubuntu-26.04.ext4.zst"},
-		{kernel(), "/opt/fc/images/boxctl-kernel.vmlinux", "kernel/latest/boxctl-kernel.vmlinux.zst"},
+		{kernel(), "/opt/fc/images/onctl-kernel.vmlinux", "kernel/latest/onctl-kernel.vmlinux.zst"},
 	}
 	// The Windows image is never published, so only its host path counts:
 	// where aimax has it seeded.

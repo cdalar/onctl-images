@@ -1,7 +1,7 @@
 name: build-fc-kernel
 
 # Bakes and publishes the guest kernel every box boots
-# (/opt/fc/images/boxctl-kernel.vmlinux, `onctl create --kernel-image` in
+# (/opt/fc/images/onctl-kernel.vmlinux, `onctl create --kernel-image` in
 # internal/vm's Create) -- see scripts/images/bake-kernel-image.sh's header
 # for why boxctl builds its own instead of using onctl-runners' CI-runner
 # kernel.
@@ -25,11 +25,11 @@ on:
     branches: [main]
     paths:
       - "scripts/images/bake-kernel-image.sh"
-      - "images/boxctl-kernel/**"
+      - "images/onctl-kernel/**"
       - ".github/workflows/build-fc-kernel.yml"
   workflow_dispatch: {}
 
-# Publishing reads, extends and rewrites catalog/boxctl-kernel.json, so two
+# Publishing reads, extends and rewrites catalog/onctl-kernel.json, so two
 # runs must not overlap.
 concurrency:
   group: build-fc-kernel
@@ -60,24 +60,18 @@ jobs:
         # (an HTML error page, a truncated copy) must never be published.
         run: |
           set -euo pipefail
-          KERNEL=/opt/fc/images/boxctl-kernel.vmlinux
+          KERNEL=/opt/fc/images/onctl-kernel.vmlinux
           test "$(head -c 4 "$KERNEL" | od -An -tx1 | tr -d ' ')" = 7f454c46 || { echo "FAIL: $KERNEL is not an ELF file" >&2; exit 1; }
           size=$(stat -c %s "$KERNEL")
           test "$size" -gt 10000000 || { echo "FAIL: $KERNEL is only $size bytes" >&2; exit 1; }
           echo "OK: $KERNEL is an ELF vmlinux of $size bytes"
 
       - name: Publish kernel
-        # Uploads it by sha and writes catalog/boxctl-kernel.json (and
-        # catalog/onctl-kernel.json) to the bucket behind images.onctl.sh;
-        # the images don't boot without it. See docs/plans/image-catalog.md.
+        # Uploads it and writes catalog/onctl-kernel.json to the bucket behind
+        # images.onctl.sh; the images don't boot without it. See
+        # docs/plans/image-catalog.md.
         env:
           CF_ACCESS_KEY: ${{ secrets.CF_ACCESS_KEY }}
           CF_SECRET_ACCESS_KEY: ${{ secrets.CF_SECRET_ACCESS_KEY }}
           CF_S3_ENDPOINT: ${{ secrets.CF_S3_ENDPOINT }}
-        # Twice: onctl asks for it as onctl-kernel, and its releases up to
-        # v0.1.46 as boxctl-kernel.
-        run: |
-          set -euo pipefail
-          publish() { sudo --preserve-env=CF_ACCESS_KEY,CF_SECRET_ACCESS_KEY,CF_S3_ENDPOINT "$RUNNER_TEMP/boxctl-image" publish boxctl-kernel -git-sha "$GITHUB_SHA" "$@"; }
-          publish
-          publish -as onctl-kernel
+        run: sudo --preserve-env=CF_ACCESS_KEY,CF_SECRET_ACCESS_KEY,CF_S3_ENDPOINT "$RUNNER_TEMP/boxctl-image" publish onctl-kernel -git-sha "$GITHUB_SHA"

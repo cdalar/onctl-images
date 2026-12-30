@@ -114,7 +114,7 @@ image in `images/`), then `RUN --mount=from=common,target=/boxctl sh
 ```bash
 go run ./cmd/boxctl-image build <name> -tar-only /tmp/<name>.tar   # needs Docker
 sudo ./boxctl-image build <name> -from-tar /tmp/<name>.tar -out /tmp/<name>.ext4   # Linux, needs e2fsprogs
-onctl create -n test -p fc --rootfs-image /tmp/<name>.ext4 --kernel-image /opt/fc/images/boxctl-kernel.vmlinux   # on a host
+onctl create -n test -p fc --rootfs-image /tmp/<name>.ext4 --kernel-image /opt/fc/images/onctl-kernel.vmlinux   # on a host
 ```
 
 CI publishes it, the server picks it up on its next refresh, and image
@@ -183,7 +183,7 @@ sudo --preserve-env=CF_ACCESS_KEY,CF_SECRET_ACCESS_KEY,CF_S3_ENDPOINT \
 ## The box kernel
 
 Every Firecracker box boots boxctl's own guest kernel,
-`/opt/fc/images/boxctl-kernel.vmlinux` (`onctl create --kernel-image`),
+`/opt/fc/images/onctl-kernel.vmlinux` (`onctl create --kernel-image`),
 not the kernel the host's `onctl.yaml` names. That one is onctl-runners'
 CI-runner kernel, which lacks the iptables `statistic` match: kube-proxy
 needs it for any Service with two or more endpoints, so a k3s box broke as
@@ -193,8 +193,8 @@ kube-proxy's nftables mode and k3s's NetworkPolicy controller use.
 [`scripts/images/bake-kernel-image.sh`](../scripts/images/bake-kernel-image.sh)
 builds it (Firecracker's microvm config plus those symbols, all verified
 `=y` since boxes have no `/lib/modules`; `CONFIG_ONLY=1` checks just the
-config), `boxctl-image publish boxctl-kernel` uploads it to R2 under its
-own `kernel/` prefix (`kernel/latest/boxctl-kernel.vmlinux.zst`), and
+config), `boxctl-image publish onctl-kernel` uploads it to R2 under its
+own `kernel/` prefix (`kernel/latest/onctl-kernel.vmlinux.zst`), and
 `build-fc-kernel.yml` runs both on a change -- separately from the rootfs
 images, since Firecracker boots kernel and rootfs as independent inputs.
 From there it travels like a rootfs image: the agent reports it, the

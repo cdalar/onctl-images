@@ -18,7 +18,7 @@ Anyone can download these:
 | `claude-agent` | Debian Slim plus git, gh and Claude Code | [510 MB](https://images.onctl.sh/images/latest/claude-agent.ext4.zst) |
 | `desktop` | Ubuntu 24.04 with XFCE, TigerVNC and Firefox, the desktop running at boot | [626 MB](https://images.onctl.sh/images/latest/desktop.ext4.zst) |
 | `claude-agent-go` | `claude-agent` plus Go and gcc | [656 MB](https://images.onctl.sh/images/latest/claude-agent-go.ext4.zst) |
-| `boxctl-kernel` | The guest kernel every image boots with | [11 MB](https://images.onctl.sh/kernel/latest/boxctl-kernel.vmlinux.zst) |
+| `onctl-kernel` | The guest kernel every image boots with | [11 MB](https://images.onctl.sh/kernel/latest/onctl-kernel.vmlinux.zst) |
 
 Sizes are the download; a rootfs unpacks to 4 GiB (`alpine` to 512 MiB),
 mostly empty. To boot one with [onctl](https://github.com/cdalar/onctl)
@@ -26,7 +26,7 @@ on a Linux host with KVM and Firecracker:
 
 ```bash
 curl -fsSL https://images.onctl.sh/images/latest/alpine.ext4.zst | zstd -d -o alpine.ext4
-curl -fsSL https://images.onctl.sh/kernel/latest/boxctl-kernel.vmlinux.zst | zstd -d -o vmlinux
+curl -fsSL https://images.onctl.sh/kernel/latest/onctl-kernel.vmlinux.zst | zstd -d -o vmlinux
 sudo onctl create -n box -p fc --rootfs-image $PWD/alpine.ext4 --kernel-image $PWD/vmlinux
 ```
 
