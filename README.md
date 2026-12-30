@@ -31,7 +31,8 @@ sudo onctl create -n box -p fc --rootfs-image $PWD/alpine.ext4 --kernel-image $P
 ```
 
 `https://images.onctl.sh/catalog/<name>.json` is an image's manifest: the
-sha256 a download must unpack to, its size, and earlier builds;
+sha256 a download must unpack to and its size. Only the current build of
+an image is kept: a new one replaces it at the same address;
 [`index.json`](https://images.onctl.sh/index.json) lists the names, and
 `onctl images -p fc` prints them.
 `claude-agent` and `claude-agent-go` are also container images, at
@@ -75,8 +76,10 @@ An image is a directory, `images/<name>/`, holding a `Dockerfile` and an
 4. Makes the ext4 from the directory with `mkfs.ext4 -d`.
 
 On a push to `main` that changes an image, CI builds it and `boxctl-image
-publish` uploads it, named by its sha256, with its manifest, to the
-bucket behind `images.onctl.sh`.
+publish` uploads it, over the build before it, with its manifest, to the
+bucket behind `images.onctl.sh`. Nothing keeps the old build: a box here is
+a sandbox, with no backup that needs its exact base image (boxctl-images,
+this came from, keeps every build for that).
 
 To add an image, add `images/<name>/image.json` and
 `images/<name>/Dockerfile` (`FROM` a pinned Debian or Ubuntu base, then

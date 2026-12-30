@@ -4,7 +4,10 @@ The images an onctl box boots, and the tool that builds and publishes
 them to the R2 bucket behind images.onctl.sh. Copied from
 boxctl-io/boxctl-images (with its history) so onctl's images have their
 own home: Firecracker boxes boot the ext4 rootfs images, and onctl's
-`ac` provider the `claude-agent` OCI image on ghcr.
+`ac` provider the `claude-agent` OCI image on ghcr. Only the current build
+of each image is published: a new one replaces it at the same key. Boxes
+here are sandboxes, with no backup that needs its exact base image, which
+is why boxctl-images keeps every build and this doesn't.
 
 - `images/<name>/`: one directory per image -- `image.json` (the catalog
   definition) and its `Dockerfile`; `validate` rejects a rootfs image

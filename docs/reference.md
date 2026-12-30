@@ -85,22 +85,21 @@ push that changes an image's sources (its Dockerfile
 directory, anything it builds from, or the builder) rebuilds it; one that
 changes only `image.json` republishes its manifest without building.
 Either way `boxctl-image publish` uploads the image to
-`images/<file>-<sha7>.zst` (named by its uncompressed sha256, which also
-rides along as `x-amz-meta-sha256`) and writes `catalog/<name>.json`: the
-definition plus the current generation (sha256, size, object key, commit)
-and the earlier ones. See
+`images/latest/<file>.zst` (the kernel to `kernel/latest/`), over the
+build before it, with its uncompressed sha256 as `x-amz-meta-sha256`, and
+writes `catalog/<name>.json`: the definition plus the current build
+(sha256, size, object key, commit). Only that build is kept -- an onctl
+box is a sandbox, with no backup that needs its exact base image, which is
+why boxctl-images keeps every build and this doesn't. See
 [`docs/plans/image-catalog.md`](plans/image-catalog.md). It then rewrites
 `index.json`, the names of every image with a manifest, for readers who
 can't list the bucket.
 
-The boxctl-vms server reads those manifests (`internal/vm/catalog.go`
-there) every 5 minutes, overlaid on the definitions it ships: a manifest
-wins, and an image defined but not yet published stays bootable on hosts
-that already have it. Image sync fetches each image a host lacks from its
-current generation's own object, and `fetch-image.sh` refuses anything
-that doesn't decompress to that generation's sha256. A host already
-holding an *older* generation keeps it -- replacing it would strand
-backups taken against it.
+onctl reads those manifests (`internal/providerfc/catalog.go` there):
+`onctl images -p fc` lists them, `onctl create --image <name>` downloads
+the current build from the manifest's object key and checks what it
+unpacks to against the manifest's sha256, and `onctl host bundle` packs
+them for a host without internet.
 
 An image can't be bigger than the smallest box disk
 (`imagecatalog.SmallestBoxDiskMiB`, 10 GiB): onctl won't shrink one.

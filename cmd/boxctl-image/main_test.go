@@ -1,10 +1,8 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -127,7 +125,6 @@ type memStore struct {
 	objects map[string][]byte
 	meta    map[string]map[string]string
 	puts    []string
-	copies  []string
 }
 
 func newMemStore() *memStore {
@@ -157,16 +154,6 @@ func (m *memStore) Put(_ context.Context, key string, body io.ReadSeeker, _ int6
 	}
 	m.objects[key], m.meta[key] = data, meta
 	m.puts = append(m.puts, key)
-	return nil
-}
-
-func (m *memStore) Copy(_ context.Context, src, dst string, meta map[string]string) error {
-	data, ok := m.objects[src]
-	if !ok {
-		return errors.New("no such source")
-	}
-	m.objects[dst], m.meta[dst] = data, meta
-	m.copies = append(m.copies, dst)
 	return nil
 }
 
@@ -228,7 +215,7 @@ func TestPublishAs(t *testing.T) {
 	if m.Name != "onctl-kernel" || m.Kind != imagecatalog.KindKernel || m.Current.SHA256 != old.Current.SHA256 {
 		t.Errorf("published %s (%s) %s, want onctl-kernel, a kernel, with boxctl-kernel's sha256 %s", m.Name, m.Kind, m.Current.SHA256, old.Current.SHA256)
 	}
-	if !strings.HasPrefix(m.Current.Key, "kernel/onctl-kernel.vmlinux-") {
+	if m.Current.Key != "kernel/latest/onctl-kernel.vmlinux.zst" {
 		t.Errorf("its object is %s, want one under its own name", m.Current.Key)
 	}
 	if _, ok := s.objects[m.Current.Key]; !ok {
@@ -297,15 +284,12 @@ func TestPublish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := imagecatalog.ObjectKey(def, m.Current.SHA256)
+	key := imagecatalog.ObjectKey(def)
 	if m.Current.Key != key || m.Current.SizeBytes != int64(len("generation one")) || m.Current.GitSHA != "abc123" {
 		t.Fatalf("manifest: %+v", m.Current)
 	}
 	if string(s.objects[key]) != "zstd:generation one" || s.meta[key]["sha256"] != m.Current.SHA256 {
 		t.Fatal("object wasn't uploaded compressed with its sha256 metadata")
-	}
-	if !bytes.Equal(s.objects[imagecatalog.LatestKey(def)], s.objects[key]) {
-		t.Fatal("latest pointer wasn't updated")
 	}
 	if _, err := imagecatalog.ParseManifest(s.objects[imagecatalog.ManifestKey(def.Name)]); err != nil {
 		t.Fatalf("published manifest doesn't parse: %v", err)
@@ -317,26 +301,30 @@ func TestPublish(t *testing.T) {
 		t.Fatalf("manifest and index weren't written last, in that order: %v", s.puts)
 	}
 
-	// Same image again: no upload, no copy, same generation.
-	s.puts, s.copies = nil, nil
+	// Same image again: no upload, same build.
+	s.puts = nil
 	m2, err := p.publish(ctx, publishRequest{def: def, imagePath: img})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(s.puts) != 2 || len(s.copies) != 0 || m2.Current != m.Current {
-		t.Fatalf("re-publish wasn't idempotent: puts %v copies %v", s.puts, s.copies)
+	if len(s.puts) != 2 || m2.Current != m.Current {
+		t.Fatalf("re-publish wasn't idempotent: puts %v", s.puts)
 	}
 
-	// A new build moves the old one into history.
+	// A new build replaces the old one, at the same key: only the current
+	// build is kept, since no sandbox backup needs an older base image.
 	m3, err := p.publish(ctx, publishRequest{def: def, imagePath: writeImage(t, "generation two")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m3.Previous) != 1 || m3.Previous[0].SHA256 != m.Current.SHA256 {
-		t.Fatalf("history: %+v", m3.Previous)
+	if m3.Current.Key != key || string(s.objects[key]) != "zstd:generation two" {
+		t.Fatalf("the new build didn't replace the old at %s: %+v", key, m3.Current)
+	}
+	if len(s.objects) != 3 {
+		t.Fatalf("the bucket holds %d objects, want the image, its manifest and the index: %v", len(s.objects), s.puts)
 	}
 
-	// Metadata-only: status changes, generations don't, nothing uploads.
+	// Metadata-only: status changes, the build does not, nothing uploads.
 	s.puts = nil
 	def.Status = imagecatalog.StatusDeprecated
 	m4, err := p.publish(ctx, publishRequest{def: def, metadataOnly: true})

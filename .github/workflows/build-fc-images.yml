@@ -46,7 +46,7 @@ on:
         default: all
 
 # One run at a time: two runs publishing the same image would race on its
-# manifest (read, add the new generation, write back).
+# manifest (read, replace the build, write back).
 concurrency:
   group: build-fc-images
   cancel-in-progress: false
@@ -146,7 +146,7 @@ jobs:
         # from (docs/plans/public-images.md). Not vscode: it has Microsoft's
         # VS Code build baked in, whose license forbids sharing or publishing
         # it. The first publish of an image has to be a rebuild: a
-        # manifest-only one has no generation to describe.
+        # manifest-only one has no build to describe.
         if: matrix.image != 'vscode'
         env:
           CF_ACCESS_KEY: ${{ secrets.CF_ACCESS_KEY }}
