@@ -8,7 +8,7 @@
 //	boxctl-image matrix [-since <git-ref>] [-images a,b|all]
 //	boxctl-image build <name> [-out <path>] [-from-tar <tar> | -tar-only <tar> | -bake-only <json>]
 //	boxctl-image convert <ref> [-name <name>] [-out <path>] [-size-mib <n>]
-//	boxctl-image publish <name> [-image <path>] [-metadata-only] [-git-sha <sha>] [-as <name>]
+//	boxctl-image publish <name> [-image <path>] [-metadata-only] [-git-sha <sha>]
 //	boxctl-image publish-bundle <file>
 //
 // build makes the image at its host path with a <path>.sha256sum sidecar
@@ -26,8 +26,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/boxctl-io/boxctl-images/imagecatalog"
-	"github.com/boxctl-io/boxctl-images/objectstore"
+	"github.com/cdalar/onctl-images/imagecatalog"
+	"github.com/cdalar/onctl-images/objectstore"
 )
 
 const usage = `usage:
@@ -36,11 +36,11 @@ const usage = `usage:
   boxctl-image matrix [-images dir] [-since ref] [-only a,b|all]
   boxctl-image build <name> [-images dir] [-out path] [-from-tar tar | -tar-only tar | -bake-only json]
   boxctl-image convert <ref> [-images dir] [-name name] [-out path] [-size-mib n] [-no-service] [-from-tar tar | -tar-only tar]
-  boxctl-image publish <name> [-images dir] [-image path] [-metadata-only] [-git-sha sha] [-as name]
+  boxctl-image publish <name> [-images dir] [-image path] [-metadata-only] [-git-sha sha]
   boxctl-image publish-bundle <file>
 
 publish and publish-bundle read CF_ACCESS_KEY, CF_SECRET_ACCESS_KEY and CF_S3_ENDPOINT, and
-CF_BUCKET (default boxctl-vms). For a store other than R2, CF_S3_REGION sets the signing
+CF_BUCKET (default onctl-images). For a store other than R2, CF_S3_REGION sets the signing
 region (default auto) and CF_S3_PATH_STYLE=true addresses the bucket by path.
 `
 
@@ -183,7 +183,6 @@ func runPublish(args []string) error {
 	imagePath := fs.String("image", "", "the built image (default: its host path)")
 	metadataOnly := fs.Bool("metadata-only", false, "republish the manifest from image.json without uploading a new generation")
 	gitSHA := fs.String("git-sha", "", "commit the image was built from, recorded in the manifest")
-	as := fs.String("as", "", "publish it under this name instead: a second name for the same image")
 	_ = fs.Parse(args[1:])
 
 	defs, err := imagecatalog.LoadDefinitions(*imagesDir)
@@ -200,13 +199,10 @@ func runPublish(args []string) error {
 		return err
 	}
 
-	// The image is where its own name puts it, whatever it is published as.
+	// The image is where its name puts it, unless -image says otherwise.
 	path := *imagePath
 	if path == "" {
 		path = imagecatalog.HostPath(def)
-	}
-	if def, err = publishedAs(def, *as); err != nil {
-		return err
 	}
 	p := newPublisher(store)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Minute)
@@ -228,7 +224,7 @@ func runPublish(args []string) error {
 func storeFromEnv() (*objectstore.Store, error) {
 	bucket := os.Getenv("CF_BUCKET")
 	if bucket == "" {
-		bucket = "boxctl-vms"
+		bucket = "onctl-images"
 	}
 	pathStyle := false
 	if v := os.Getenv("CF_S3_PATH_STYLE"); v != "" {
@@ -245,18 +241,4 @@ func storeFromEnv() (*objectstore.Store, error) {
 		AccessKeyID:     os.Getenv("CF_ACCESS_KEY"),
 		SecretAccessKey: os.Getenv("CF_SECRET_ACCESS_KEY"),
 	})
-}
-
-// publishedAs is def under the name as, or def itself when as is empty:
-// the same image published a second time, with a manifest, objects and
-// history of its own. onctl asks for the kernel as onctl-kernel.
-func publishedAs(def imagecatalog.Definition, as string) (imagecatalog.Definition, error) {
-	if as == "" {
-		return def, nil
-	}
-	if !imagecatalog.ValidName(as) {
-		return def, fmt.Errorf("%q is not an image name", as)
-	}
-	def.Name = as
-	return def, nil
 }

@@ -210,7 +210,7 @@ func HostPath(d Definition) string {
 	}
 }
 
-// objectPrefix is the R2 prefix d's generations are published under:
+// objectPrefix is the R2 prefix d's image is published under:
 // kernels separately from rootfs images, as they always have been.
 func objectPrefix(d Definition) string {
 	if d.Kind == KindKernel {
@@ -219,22 +219,13 @@ func objectPrefix(d Definition) string {
 	return "images/"
 }
 
-// ObjectKey is where the generation of d with this sha256 is published:
-// named by the short form of the *uncompressed* image's digest, which is
-// what a backup's manifest records as its base (see
-// docs/plans/base-image-provenance.md).
-func ObjectKey(d Definition, sha256 string) string {
-	short := sha256
-	if len(short) > 7 {
-		short = short[:7]
-	}
-	return objectPrefix(d) + path.Base(HostPath(d)) + "-" + short + ".zst"
-}
-
-// LatestKey is the name-based pointer the server fetches from until it
-// reads manifests (images/latest/<file>.zst). Transitional: it goes away
-// once nothing fetches by it.
-func LatestKey(d Definition) string {
+// ObjectKey is where d's one published object is: images/latest/<file>.zst
+// (the kernel under kernel/). A new build replaces the old one in place,
+// and only the current build is kept: the boxes are sandboxes, with no
+// backups that need their exact base image (boxctl-images, this came
+// from, keeps every build for that). The path is the one onctl and its
+// docs have always downloaded from.
+func ObjectKey(d Definition) string {
 	return objectPrefix(d) + "latest/" + path.Base(HostPath(d)) + ".zst"
 }
 
@@ -272,16 +263,10 @@ type Generation struct {
 type Manifest struct {
 	Schema int `json:"schema"`
 	Definition
-	// Current is what new boxes boot and hosts should hold.
+	// Current is what new boxes boot and hosts should hold: the only
+	// build there is, since a new one replaces it (see ObjectKey).
 	Current Generation `json:"current"`
-	// Previous holds earlier generations, newest first, so a backup taken
-	// against one can still find its base.
-	Previous []Generation `json:"previous,omitempty"`
 }
-
-// maxPrevious bounds Previous. Generations past it are still in R2,
-// just no longer listed.
-const maxPrevious = 50
 
 var sha256Pattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
@@ -295,31 +280,16 @@ func ValidSHA256(s string) bool {
 // published, or nil for a metadata-only publish, which keeps the current
 // generation and only refreshes d's fields.
 //
-// Publishing the generation that's already current changes nothing about
-// the generations: re-running a publish is idempotent.
+// Publishing the build that's already current changes nothing about it:
+// re-running a publish is idempotent. A new build replaces the current
+// one; nothing of the old build is kept.
 func Advance(prev *Manifest, d Definition, gen *Generation) (Manifest, error) {
 	m := Manifest{Schema: SchemaVersion, Definition: d}
 	if prev != nil {
 		m.Current = prev.Current
-		m.Previous = append([]Generation(nil), prev.Previous...)
 	}
 	if gen != nil && gen.SHA256 != m.Current.SHA256 {
-		if m.Current.SHA256 != "" {
-			m.Previous = append([]Generation{m.Current}, m.Previous...)
-		}
 		m.Current = *gen
-		// A sha already in Previous (republishing an old build) is listed
-		// once, as current.
-		kept := m.Previous[:0]
-		for _, g := range m.Previous {
-			if g.SHA256 != gen.SHA256 {
-				kept = append(kept, g)
-			}
-		}
-		m.Previous = kept
-		if len(m.Previous) > maxPrevious {
-			m.Previous = m.Previous[:maxPrevious]
-		}
 	}
 	if m.Current.SHA256 == "" {
 		return Manifest{}, fmt.Errorf("%s has never been published, so there's nothing to update", d.Name)
@@ -335,19 +305,15 @@ func (m Manifest) Validate() error {
 	if err := m.Definition.Validate(); err != nil {
 		return err
 	}
-	for _, g := range append([]Generation{m.Current}, m.Previous...) {
-		if !ValidSHA256(g.SHA256) {
-			return fmt.Errorf("%s: generation sha256 %q isn't a sha256", m.Name, g.SHA256)
-		}
-		if g.SizeBytes <= 0 {
-			return fmt.Errorf("%s: generation %s has no size", m.Name, g.SHA256[:7])
-		}
-		if g.Key != "" && g.Key != ObjectKey(m.Definition, g.SHA256) {
-			return fmt.Errorf("%s: generation key %q isn't where %s publishes it", m.Name, g.Key, g.SHA256[:7])
-		}
+	g := m.Current
+	if !ValidSHA256(g.SHA256) {
+		return fmt.Errorf("%s: sha256 %q isn't a sha256", m.Name, g.SHA256)
 	}
-	if m.Current.Key == "" {
-		return fmt.Errorf("%s: the current generation must have an object", m.Name)
+	if g.SizeBytes <= 0 {
+		return fmt.Errorf("%s: build %s has no size", m.Name, g.SHA256[:7])
+	}
+	if g.Key != ObjectKey(m.Definition) {
+		return fmt.Errorf("%s: key %q isn't where it publishes (%s)", m.Name, g.Key, ObjectKey(m.Definition))
 	}
 	return nil
 }

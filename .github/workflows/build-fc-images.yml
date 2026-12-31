@@ -1,7 +1,6 @@
 name: build-fc-images
 
-# Bakes and publishes boxctl's Firecracker rootfs images (the ones the
-# boxctl-vms server offers) to
+# Bakes and publishes the Firecracker rootfs images an onctl box boots to
 # Cloudflare R2 whenever one of them changes -- no more hand-running
 # scripts/images/bake-*.sh over SSH on aimax for a routine rebuild.
 #
@@ -47,7 +46,7 @@ on:
         default: all
 
 # One run at a time: two runs publishing the same image would race on its
-# manifest (read, add the new generation, write back).
+# manifest (read, replace the build, write back).
 concurrency:
   group: build-fc-images
   cancel-in-progress: false
@@ -143,6 +142,12 @@ jobs:
           echo "OK: /opt/.baked present in $IMAGE"
 
       - name: Publish ${{ matrix.image }}
+        # To the bucket behind images.onctl.sh, which anyone can download
+        # from (docs/plans/public-images.md). Not vscode: it has Microsoft's
+        # VS Code build baked in, whose license forbids sharing or publishing
+        # it. The first publish of an image has to be a rebuild: a
+        # manifest-only one has no build to describe.
+        if: matrix.image != 'vscode'
         env:
           CF_ACCESS_KEY: ${{ secrets.CF_ACCESS_KEY }}
           CF_SECRET_ACCESS_KEY: ${{ secrets.CF_SECRET_ACCESS_KEY }}
@@ -151,27 +156,4 @@ jobs:
           set -euo pipefail
           args=(publish "${{ matrix.image }}" -git-sha "$GITHUB_SHA")
           [ "${{ matrix.rebuild }}" = true ] || args+=(-metadata-only)
-          # sudo: the baked image and its sidecar are root's.
           sudo --preserve-env=CF_ACCESS_KEY,CF_SECRET_ACCESS_KEY,CF_S3_ENDPOINT "$RUNNER_TEMP/boxctl-image" "${args[@]}"
-
-      - name: Publish ${{ matrix.image }} to the public bucket
-        # The images are also published to a bucket anyone can download
-        # from (docs/plans/public-images.md) -- the same publish, to
-        # another bucket, so the server's own keeps every image. Not
-        # vscode: it has Microsoft's VS Code build baked in, whose license
-        # forbids sharing or publishing it (docs/plans/public-images.md).
-        # Off until
-        # PUBLIC_IMAGES_BUCKET is set. The first publish of an image
-        # there has to be a rebuild: a manifest-only one has no
-        # generation to describe.
-        if: vars.PUBLIC_IMAGES_BUCKET != '' && matrix.image != 'vscode'
-        env:
-          CF_BUCKET: ${{ vars.PUBLIC_IMAGES_BUCKET }}
-          CF_ACCESS_KEY: ${{ secrets.PUBLIC_IMAGES_ACCESS_KEY }}
-          CF_SECRET_ACCESS_KEY: ${{ secrets.PUBLIC_IMAGES_SECRET_ACCESS_KEY }}
-          CF_S3_ENDPOINT: ${{ secrets.CF_S3_ENDPOINT }}
-        run: |
-          set -euo pipefail
-          args=(publish "${{ matrix.image }}" -git-sha "$GITHUB_SHA")
-          [ "${{ matrix.rebuild }}" = true ] || args+=(-metadata-only)
-          sudo --preserve-env=CF_BUCKET,CF_ACCESS_KEY,CF_SECRET_ACCESS_KEY,CF_S3_ENDPOINT "$RUNNER_TEMP/boxctl-image" "${args[@]}"

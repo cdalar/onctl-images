@@ -1,11 +1,13 @@
-# boxctl-images
+# onctl-images
 
-The images a boxctl box boots, and the tool that builds and publishes
-them. Moved out of boxctl-vms (the server) so the images have one home
-for everything that consumes them: Firecracker boxes (ext4 rootfs
-images published to R2), the boxctl-vms server (which imports
-`imagecatalog` to read the published catalog), and onctl's `ac` provider
-(the `claude-agent` OCI image on ghcr).
+The images an onctl box boots, and the tool that builds and publishes
+them to the R2 bucket behind images.onctl.sh. Copied from
+boxctl-io/boxctl-images (with its history) so onctl's images have their
+own home: Firecracker boxes boot the ext4 rootfs images, and onctl's
+`ac` provider the `claude-agent` OCI image on ghcr. Only the current build
+of each image is published: a new one replaces it at the same key. Boxes
+here are sandboxes, with no backup that needs its exact base image, which
+is why boxctl-images keeps every build and this doesn't.
 
 - `images/<name>/`: one directory per image -- `image.json` (the catalog
   definition) and its `Dockerfile`; `validate` rejects a rootfs image
@@ -23,7 +25,7 @@ images published to R2), the boxctl-vms server (which imports
 CI: `build.yml`/`lint.yml` on every PR; `build-fc-images.yml` and
 `build-fc-kernel.yml` bake and publish to R2 on a push to main that
 changes an image; `publish-oci-images.yml` pushes `claude-agent` to
-`ghcr.io/boxctl-io/claude-agent` for amd64 and arm64. `offline-bundle.yml` makes and
+`ghcr.io/cdalar/claude-agent` for amd64 and arm64. `offline-bundle.yml` makes and
 publishes onctl's offline bundle, on GitHub's runners (it needs KVM). The
 rest run on the `onctl-2` self-hosted pool (the onctl-runners GitHub App must be
 installed on this repository). Publishing needs the `CF_ACCESS_KEY`,

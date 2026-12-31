@@ -1,5 +1,5 @@
 {
-  "name": "boxctl-kernel",
+  "name": "onctl-kernel",
   "kind": "kernel",
   "provider": "fc",
   "source": "baked",

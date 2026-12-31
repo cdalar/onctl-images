@@ -1,4 +1,4 @@
-module github.com/boxctl-io/boxctl-images
+module github.com/cdalar/onctl-images
 
 go 1.26.9
 

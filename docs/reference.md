@@ -1,6 +1,6 @@
-# boxctl-images reference
+# onctl-images reference
 
-The images a [boxctl](https://boxctl.io) box boots, and `boxctl-image`,
+The images an [onctl](https://onctl.sh) box boots, and `boxctl-image`,
 the tool that builds and publishes them. One home for everything that
 consumes them:
 
@@ -10,15 +10,17 @@ consumes them:
 - **The boxctl-vms server** imports [`imagecatalog`](../imagecatalog) to read
   the published catalog, and [`objectstore`](../objectstore) to reach R2.
 - **onctl's `ac` provider** (Apple containers on a Mac) runs
-  `claude-agent` as an OCI image, `ghcr.io/boxctl-io/claude-agent`, built
+  `claude-agent` as an OCI image, `ghcr.io/cdalar/claude-agent`, built
   for amd64 and arm64 by `publish-oci-images.yml` from the same Dockerfile;
-  `ghcr.io/boxctl-io/claude-agent-go` is published the same way, for a Go
-  project (`onctl -p ac claude --image ghcr.io/boxctl-io/claude-agent-go`).
+  `ghcr.io/cdalar/claude-agent-go` is published the same way, for a Go
+  project (`onctl -p ac claude --image ghcr.io/cdalar/claude-agent-go`).
 
 The short version, with download links, is the [README](../README.md).
-CI also publishes the Dockerfile-built images and the kernel to a public
-bucket, `https://images.boxctl.io` -- the same publish run a second time
-([`plans/public-images.md`](plans/public-images.md)).
+CI publishes the Dockerfile-built images and the kernel to the public
+bucket behind `https://images.onctl.sh`
+([`plans/public-images.md`](plans/public-images.md)). This repository
+was copied from [boxctl-io/boxctl-images](https://github.com/boxctl-io/boxctl-images)
+with its history; boxctl keeps publishing its own images from there.
 
 This used to be part of [boxctl-vms](https://github.com/cdalar/boxctl-vms)
 (`images/`, `cmd/boxctl-image`, `internal/imagecatalog`); the history
@@ -83,22 +85,21 @@ push that changes an image's sources (its Dockerfile
 directory, anything it builds from, or the builder) rebuilds it; one that
 changes only `image.json` republishes its manifest without building.
 Either way `boxctl-image publish` uploads the image to
-`images/<file>-<sha7>.zst` (named by its uncompressed sha256, which also
-rides along as `x-amz-meta-sha256`) and writes `catalog/<name>.json`: the
-definition plus the current generation (sha256, size, object key, commit)
-and the earlier ones. See
+`images/latest/<file>.zst` (the kernel to `kernel/latest/`), over the
+build before it, with its uncompressed sha256 as `x-amz-meta-sha256`, and
+writes `catalog/<name>.json`: the definition plus the current build
+(sha256, size, object key, commit). Only that build is kept -- an onctl
+box is a sandbox, with no backup that needs its exact base image, which is
+why boxctl-images keeps every build and this doesn't. See
 [`docs/plans/image-catalog.md`](plans/image-catalog.md). It then rewrites
 `index.json`, the names of every image with a manifest, for readers who
 can't list the bucket.
 
-The boxctl-vms server reads those manifests (`internal/vm/catalog.go`
-there) every 5 minutes, overlaid on the definitions it ships: a manifest
-wins, and an image defined but not yet published stays bootable on hosts
-that already have it. Image sync fetches each image a host lacks from its
-current generation's own object, and `fetch-image.sh` refuses anything
-that doesn't decompress to that generation's sha256. A host already
-holding an *older* generation keeps it -- replacing it would strand
-backups taken against it.
+onctl reads those manifests (`internal/providerfc/catalog.go` there):
+`onctl images -p fc` lists them, `onctl create --image <name>` downloads
+the current build from the manifest's object key and checks what it
+unpacks to against the manifest's sha256, and `onctl host bundle` packs
+them for a host without internet.
 
 An image can't be bigger than the smallest box disk
 (`imagecatalog.SmallestBoxDiskMiB`, 10 GiB): onctl won't shrink one.
@@ -113,7 +114,7 @@ image in `images/`), then `RUN --mount=from=common,target=/boxctl sh
 ```bash
 go run ./cmd/boxctl-image build <name> -tar-only /tmp/<name>.tar   # needs Docker
 sudo ./boxctl-image build <name> -from-tar /tmp/<name>.tar -out /tmp/<name>.ext4   # Linux, needs e2fsprogs
-onctl create -n test -p fc --rootfs-image /tmp/<name>.ext4 --kernel-image /opt/fc/images/boxctl-kernel.vmlinux   # on a host
+onctl create -n test -p fc --rootfs-image /tmp/<name>.ext4 --kernel-image /opt/fc/images/onctl-kernel.vmlinux   # on a host
 ```
 
 CI publishes it, the server picks it up on its next refresh, and image
@@ -125,7 +126,7 @@ still has its own list of base images.
 -bake-only /tmp/bake.json` writes the `docker buildx bake` file `build`
 generates and stops. `publish-oci-images.yml` uses it to build
 `claude-agent` for `linux/amd64` and `linux/arm64` and push it to
-`ghcr.io/boxctl-io/claude-agent` -- the same Dockerfile as the box image,
+`ghcr.io/cdalar/claude-agent` -- the same Dockerfile as the box image,
 as a container image for runtimes that take one (onctl's `ac` provider
 runs it as an Apple container, with sshd, tmux (or herdr), git, gh and
 Claude Code ready instead of installed on every new sandbox).
@@ -182,7 +183,7 @@ sudo --preserve-env=CF_ACCESS_KEY,CF_SECRET_ACCESS_KEY,CF_S3_ENDPOINT \
 ## The box kernel
 
 Every Firecracker box boots boxctl's own guest kernel,
-`/opt/fc/images/boxctl-kernel.vmlinux` (`onctl create --kernel-image`),
+`/opt/fc/images/onctl-kernel.vmlinux` (`onctl create --kernel-image`),
 not the kernel the host's `onctl.yaml` names. That one is onctl-runners'
 CI-runner kernel, which lacks the iptables `statistic` match: kube-proxy
 needs it for any Service with two or more endpoints, so a k3s box broke as
@@ -192,8 +193,8 @@ kube-proxy's nftables mode and k3s's NetworkPolicy controller use.
 [`scripts/images/bake-kernel-image.sh`](../scripts/images/bake-kernel-image.sh)
 builds it (Firecracker's microvm config plus those symbols, all verified
 `=y` since boxes have no `/lib/modules`; `CONFIG_ONLY=1` checks just the
-config), `boxctl-image publish boxctl-kernel` uploads it to R2 under its
-own `kernel/` prefix (`kernel/latest/boxctl-kernel.vmlinux.zst`), and
+config), `boxctl-image publish onctl-kernel` uploads it to R2 under its
+own `kernel/` prefix (`kernel/latest/onctl-kernel.vmlinux.zst`), and
 `build-fc-kernel.yml` runs both on a change -- separately from the rootfs
 images, since Firecracker boots kernel and rootfs as independent inputs.
 From there it travels like a rootfs image: the agent reports it, the

@@ -19,14 +19,12 @@ import (
 // bundlePrefix is where bundles are in the public bucket.
 const bundlePrefix = "offline/"
 
-// bundleKeys is where the bundle in file, with this sha256, is published:
-// under its own name for good, and at the address people download from,
-// with a checksum file beside it.
-func bundleKeys(file, sha string) (own, latest, checksum string) {
-	base := filepath.Base(file)
-	ext := filepath.Ext(base)
-	latest = bundlePrefix + "latest/" + base
-	return bundlePrefix + strings.TrimSuffix(base, ext) + "-" + sha[:7] + ext, latest, latest + ".sha256"
+// bundleKeys is where the bundle in file is published: the one address
+// people download from, over the bundle before it, with a checksum file
+// beside it.
+func bundleKeys(file string) (latest, checksum string) {
+	latest = bundlePrefix + "latest/" + filepath.Base(file)
+	return latest, latest + ".sha256"
 }
 
 // publishBundle uploads the bundle in file and returns its sha256. The
@@ -45,14 +43,10 @@ func (p *publisher) publishBundle(ctx context.Context, file string) (string, err
 		return "", err
 	}
 	defer func() { _ = f.Close() }()
-	own, latest, checksum := bundleKeys(file, sha)
+	latest, checksum := bundleKeys(file)
 	meta := map[string]string{metaSHA256: sha}
-	log.Printf("uploading %s (%d MiB)", own, size>>20)
-	if err := p.store.Put(ctx, own, f, size, "application/x-tar", meta); err != nil {
-		return "", err
-	}
-	log.Printf("updating %s", latest)
-	if err := p.store.Copy(ctx, own, latest, meta); err != nil {
+	log.Printf("uploading %s (%d MiB)", latest, size>>20)
+	if err := p.store.Put(ctx, latest, f, size, "application/x-tar", meta); err != nil {
 		return "", err
 	}
 	line := sha + "  " + filepath.Base(file) + "\n" // sha256sum -c's format

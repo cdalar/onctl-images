@@ -4,8 +4,8 @@ name: offline-bundle
 # access (`onctl host bundle`, github.com/cdalar/onctl) and publishes it
 # to the public bucket:
 #
-#   https://images.boxctl.io/offline/latest/onctl-offline-x86_64.tar
-#   https://images.boxctl.io/offline/latest/onctl-offline-x86_64.tar.sha256
+#   https://images.onctl.sh/offline/latest/onctl-offline-x86_64.tar
+#   https://images.onctl.sh/offline/latest/onctl-offline-x86_64.tar.sha256
 #
 # It holds published images, so it is made again whenever build-fc-images or
 # build-fc-kernel publishes one, and by hand for a new onctl. A pull request
@@ -102,12 +102,7 @@ jobs:
       - name: Publish
         if: github.event_name != 'pull_request'
         env:
-          CF_BUCKET: ${{ vars.PUBLIC_IMAGES_BUCKET }}
-          CF_ACCESS_KEY: ${{ secrets.PUBLIC_IMAGES_ACCESS_KEY }}
-          CF_SECRET_ACCESS_KEY: ${{ secrets.PUBLIC_IMAGES_SECRET_ACCESS_KEY }}
+          CF_ACCESS_KEY: ${{ secrets.CF_ACCESS_KEY }}
+          CF_SECRET_ACCESS_KEY: ${{ secrets.CF_SECRET_ACCESS_KEY }}
           CF_S3_ENDPOINT: ${{ secrets.CF_S3_ENDPOINT }}
-        run: |
-          set -euo pipefail
-          # Without it publish-bundle would use the server's own bucket.
-          test -n "$CF_BUCKET" || { echo "PUBLIC_IMAGES_BUCKET is not set" >&2; exit 1; }
-          go run ./cmd/boxctl-image publish-bundle "$BUNDLE"
+        run: go run ./cmd/boxctl-image publish-bundle "$BUNDLE"

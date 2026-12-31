@@ -390,11 +390,11 @@ func TestBuildWritesOnlyTheBakeFile(t *testing.T) {
 func TestValidateRejects(t *testing.T) {
 	base := func() map[string]string {
 		return map[string]string{
-			"images/boxctl-kernel/image.json": `{"name":"boxctl-kernel","kind":"kernel","provider":"fc","source":"baked","status":"available"}`,
-			"scripts/bake-kernel-image.sh":    "",
-			"images/common/install.sh":        "",
-			"images/slim/image.json":          `{"name":"slim","kind":"rootfs","provider":"fc","source":"baked","label":"S","description":"s","os":"debian","size_mib":4096,"status":"available","default":true}`,
-			"images/slim/Dockerfile":          "FROM debian:trixie-slim\nRUN --mount=from=common,target=/boxctl true\n",
+			"images/onctl-kernel/image.json": `{"name":"onctl-kernel","kind":"kernel","provider":"fc","source":"baked","status":"available"}`,
+			"scripts/bake-kernel-image.sh":   "",
+			"images/common/install.sh":       "",
+			"images/slim/image.json":         `{"name":"slim","kind":"rootfs","provider":"fc","source":"baked","label":"S","description":"s","os":"debian","size_mib":4096,"status":"available","default":true}`,
+			"images/slim/Dockerfile":         "FROM debian:trixie-slim\nRUN --mount=from=common,target=/boxctl true\n",
 		}
 	}
 	run := func(files map[string]string) error {

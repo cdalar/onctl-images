@@ -1,6 +1,8 @@
 package imagecatalog
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,7 +19,7 @@ func rootfs(name string) Definition {
 }
 
 func kernel() Definition {
-	return Definition{Name: "boxctl-kernel", Kind: KindKernel, Provider: ProviderFC, Source: SourceBaked, Features: []string{}, Status: StatusAvailable}
+	return Definition{Name: "onctl-kernel", Kind: KindKernel, Provider: ProviderFC, Source: SourceBaked, Features: []string{}, Status: StatusAvailable}
 }
 
 func sha(c byte) string { return strings.Repeat(string(c), 64) }
@@ -41,12 +43,12 @@ func TestPathsAndKeysMatchWhatHostsAndR2AlreadyHold(t *testing.T) {
 	// replaced), so
 	// changing any of them strands what's already out there.
 	cases := []struct {
-		def                   Definition
-		path, object, latestK string
+		def          Definition
+		path, object string
 	}{
-		{rootfs("debian-slim"), "/opt/fc/images/debian-slim.ext4", "images/debian-slim.ext4-aaaaaaa.zst", "images/latest/debian-slim.ext4.zst"},
-		{rootfs("ubuntu-26.04"), "/opt/fc/images/ubuntu-26.04.ext4", "images/ubuntu-26.04.ext4-aaaaaaa.zst", "images/latest/ubuntu-26.04.ext4.zst"},
-		{kernel(), "/opt/fc/images/boxctl-kernel.vmlinux", "kernel/boxctl-kernel.vmlinux-aaaaaaa.zst", "kernel/latest/boxctl-kernel.vmlinux.zst"},
+		{rootfs("debian-slim"), "/opt/fc/images/debian-slim.ext4", "images/latest/debian-slim.ext4.zst"},
+		{rootfs("ubuntu-26.04"), "/opt/fc/images/ubuntu-26.04.ext4", "images/latest/ubuntu-26.04.ext4.zst"},
+		{kernel(), "/opt/fc/images/onctl-kernel.vmlinux", "kernel/latest/onctl-kernel.vmlinux.zst"},
 	}
 	// The Windows image is never published, so only its host path counts:
 	// where aimax has it seeded.
@@ -57,11 +59,8 @@ func TestPathsAndKeysMatchWhatHostsAndR2AlreadyHold(t *testing.T) {
 		if got := HostPath(c.def); got != c.path {
 			t.Errorf("HostPath(%s) = %q, want %q", c.def.Name, got, c.path)
 		}
-		if got := ObjectKey(c.def, sha('a')); got != c.object {
+		if got := ObjectKey(c.def); got != c.object {
 			t.Errorf("ObjectKey(%s) = %q, want %q", c.def.Name, got, c.object)
-		}
-		if got := LatestKey(c.def); got != c.latestK {
-			t.Errorf("LatestKey(%s) = %q, want %q", c.def.Name, got, c.latestK)
 		}
 	}
 }
@@ -140,9 +139,13 @@ func windows() Definition {
 }
 
 func gen(c byte, d Definition) *Generation {
-	return &Generation{SHA256: sha(c), SizeBytes: 4 << 30, Key: ObjectKey(d, sha(c)), PublishedAt: time.Unix(int64(c), 0).UTC()}
+	return &Generation{SHA256: sha(c), SizeBytes: 4 << 30, Key: ObjectKey(d), PublishedAt: time.Unix(int64(c), 0).UTC()}
 }
 
+// TestAdvance: a manifest describes one build, the current one. A new build
+// replaces it and nothing of the old one is kept, because an onctl box is a
+// sandbox with no backup that needs its exact base image; re-publishing the
+// current build, or republishing the metadata, keeps it as it is.
 func TestAdvance(t *testing.T) {
 	d := rootfs("debian-slim")
 
@@ -154,7 +157,7 @@ func TestAdvance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m1.Current.SHA256 != sha('a') || len(m1.Previous) != 0 {
+	if m1.Current.SHA256 != sha('a') {
 		t.Fatalf("first publish: %+v", m1)
 	}
 
@@ -162,62 +165,34 @@ func TestAdvance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m2.Current.SHA256 != sha('b') || len(m2.Previous) != 1 || m2.Previous[0].SHA256 != sha('a') {
-		t.Fatalf("second publish didn't move a into history: %+v", m2)
+	if m2.Current.SHA256 != sha('b') {
+		t.Fatalf("second publish didn't replace a: %+v", m2)
+	}
+	if data, _ := json.Marshal(m2); bytes.Contains(data, []byte(sha('a'))) {
+		t.Fatalf("the manifest still names the replaced build: %s", data)
 	}
 
-	// Re-publishing the current generation changes nothing, including
-	// when it was first published.
+	// Re-publishing the current build changes nothing, including when it
+	// was first published.
 	again := gen('b', d)
 	again.PublishedAt = time.Unix(999, 0)
 	m3, err := Advance(&m2, d, again)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !m3.Current.PublishedAt.Equal(m2.Current.PublishedAt) || len(m3.Previous) != 1 {
-		t.Fatalf("idempotent re-publish changed generations: %+v", m3)
+	if !m3.Current.PublishedAt.Equal(m2.Current.PublishedAt) {
+		t.Fatalf("idempotent re-publish changed the build: %+v", m3)
 	}
 
-	// Republishing an old build makes it current and drops it from history.
-	m4, err := Advance(&m3, d, gen('a', d))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if m4.Current.SHA256 != sha('a') || len(m4.Previous) != 1 || m4.Previous[0].SHA256 != sha('b') {
-		t.Fatalf("rollback: %+v", m4)
-	}
-
-	// Metadata-only: new fields, same generations.
+	// Metadata-only: new fields, same build.
 	d.Status = StatusDeprecated
-	m5, err := Advance(&m4, d, nil)
+	m4, err := Advance(&m3, d, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m5.Status != StatusDeprecated || m5.Current.SHA256 != sha('a') || len(m5.Previous) != 1 {
-		t.Fatalf("metadata-only: %+v", m5)
+	if m4.Status != StatusDeprecated || m4.Current != m3.Current {
+		t.Fatalf("metadata-only: %+v", m4)
 	}
-}
-
-func TestAdvanceCapsHistory(t *testing.T) {
-	d := rootfs("debian-slim")
-	var m *Manifest
-	for i := 0; i < maxPrevious+5; i++ {
-		g := &Generation{SHA256: strings.Repeat("0", 56) + strings.Repeat("0", 4) + hex4(i), SizeBytes: 1, PublishedAt: time.Unix(int64(i), 0)}
-		g.Key = ObjectKey(d, g.SHA256)
-		next, err := Advance(m, d, g)
-		if err != nil {
-			t.Fatal(err)
-		}
-		m = &next
-	}
-	if len(m.Previous) != maxPrevious {
-		t.Fatalf("history has %d generations, want %d", len(m.Previous), maxPrevious)
-	}
-}
-
-func hex4(i int) string {
-	const digits = "0123456789abcdef"
-	return string([]byte{digits[i>>12&15], digits[i>>8&15], digits[i>>4&15], digits[i&15]})
 }
 
 func TestParseManifestRejects(t *testing.T) {

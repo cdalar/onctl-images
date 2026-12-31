@@ -1,10 +1,8 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -13,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/boxctl-io/boxctl-images/imagecatalog"
-	"github.com/boxctl-io/boxctl-images/objectstore"
+	"github.com/cdalar/onctl-images/imagecatalog"
+	"github.com/cdalar/onctl-images/objectstore"
 )
 
 // TestRepoImagesValid is the gate on images/: every definition in the
@@ -53,7 +51,7 @@ func TestPlanMatrix(t *testing.T) {
 		"one definition":                       {[]string{"images/vscode/image.json"}, "vscode:false"},
 		"both":                                 {[]string{"images/vscode/image.json", "images/vscode/Dockerfile"}, "vscode:true"},
 		"desktop, and vscode FROM it":          {[]string{"images/desktop/vncserver@.service"}, "desktop:true,vscode:true"},
-		"kernel isn't built":                   {[]string{"scripts/images/bake-kernel-image.sh", "images/boxctl-kernel/image.json"}, ""},
+		"kernel isn't built":                   {[]string{"scripts/images/bake-kernel-image.sh", "images/onctl-kernel/image.json"}, ""},
 		"unrelated":                            {[]string{"README.md"}, ""},
 		"a Dockerfile, and what is FROM it":    {[]string{"images/debian-slim/Dockerfile"}, "claude-agent:true,claude-agent-go:true,debian-slim:true,openai-agents:true,opencode-local:true"},
 		"only the image FROM another":          {[]string{"images/claude-agent/Dockerfile"}, "claude-agent:true,claude-agent-go:true"},
@@ -97,7 +95,7 @@ func TestMatrixFor(t *testing.T) {
 	if names(got) != "vscode:true,debian-slim:true" {
 		t.Fatalf("got %s", names(got))
 	}
-	for _, bad := range []string{"nope", "boxctl-kernel"} {
+	for _, bad := range []string{"nope", "onctl-kernel"} {
 		if _, err := matrixFor(d, []string{bad}); err == nil {
 			t.Errorf("%q accepted", bad)
 		}
@@ -127,7 +125,6 @@ type memStore struct {
 	objects map[string][]byte
 	meta    map[string]map[string]string
 	puts    []string
-	copies  []string
 }
 
 func newMemStore() *memStore {
@@ -160,16 +157,6 @@ func (m *memStore) Put(_ context.Context, key string, body io.ReadSeeker, _ int6
 	return nil
 }
 
-func (m *memStore) Copy(_ context.Context, src, dst string, meta map[string]string) error {
-	data, ok := m.objects[src]
-	if !ok {
-		return errors.New("no such source")
-	}
-	m.objects[dst], m.meta[dst] = data, meta
-	m.copies = append(m.copies, dst)
-	return nil
-}
-
 func (m *memStore) List(_ context.Context, prefix string) ([]string, error) {
 	var keys []string
 	for k := range m.objects {
@@ -198,58 +185,6 @@ func TestPublishWritesTheIndex(t *testing.T) {
 	}
 	if got := strings.Join(idx.Images, ","); got != "debian-slim,ubuntu-26.04" {
 		t.Errorf("index lists %q, want the two images with manifests, sorted", got)
-	}
-}
-
-// TestPublishAs: onctl asks the catalog for the kernel as onctl-kernel, and
-// released onctl versions as boxctl-kernel. Both names have to hold the
-// same kernel, each with its own manifest and object, and publishing one
-// must leave the other's alone.
-func TestPublishAs(t *testing.T) {
-	s := newMemStore()
-	p := testPublisher(s)
-	ctx := context.Background()
-	kernel := find(t, "boxctl-kernel")
-	img := writeImage(t, "vmlinux")
-	old, err := p.publish(ctx, publishRequest{def: kernel, imagePath: img})
-	if err != nil {
-		t.Fatal(err)
-	}
-	oldManifest := string(s.objects[imagecatalog.ManifestKey("boxctl-kernel")])
-
-	as, err := publishedAs(kernel, "onctl-kernel")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := p.publish(ctx, publishRequest{def: as, imagePath: img})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if m.Name != "onctl-kernel" || m.Kind != imagecatalog.KindKernel || m.Current.SHA256 != old.Current.SHA256 {
-		t.Errorf("published %s (%s) %s, want onctl-kernel, a kernel, with boxctl-kernel's sha256 %s", m.Name, m.Kind, m.Current.SHA256, old.Current.SHA256)
-	}
-	if !strings.HasPrefix(m.Current.Key, "kernel/onctl-kernel.vmlinux-") {
-		t.Errorf("its object is %s, want one under its own name", m.Current.Key)
-	}
-	if _, ok := s.objects[m.Current.Key]; !ok {
-		t.Errorf("the manifest names %s, which isn't in the bucket", m.Current.Key)
-	}
-	if got := string(s.objects[imagecatalog.ManifestKey("boxctl-kernel")]); got != oldManifest {
-		t.Errorf("boxctl-kernel's manifest changed:\n%s", got)
-	}
-	var idx imagecatalog.Index
-	if err := json.Unmarshal(s.objects[imagecatalog.IndexKey], &idx); err != nil {
-		t.Fatalf("index: %v", err)
-	}
-	if got := strings.Join(idx.Images, ","); got != "boxctl-kernel,onctl-kernel" {
-		t.Errorf("index lists %q, want both names", got)
-	}
-
-	if _, err := publishedAs(kernel, "Not A Name"); err == nil {
-		t.Error("a name the catalog can't hold was accepted")
-	}
-	if same, _ := publishedAs(kernel, ""); same.Name != "boxctl-kernel" {
-		t.Errorf("without -as it is published as %s", same.Name)
 	}
 }
 
@@ -297,15 +232,12 @@ func TestPublish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := imagecatalog.ObjectKey(def, m.Current.SHA256)
+	key := imagecatalog.ObjectKey(def)
 	if m.Current.Key != key || m.Current.SizeBytes != int64(len("generation one")) || m.Current.GitSHA != "abc123" {
 		t.Fatalf("manifest: %+v", m.Current)
 	}
 	if string(s.objects[key]) != "zstd:generation one" || s.meta[key]["sha256"] != m.Current.SHA256 {
 		t.Fatal("object wasn't uploaded compressed with its sha256 metadata")
-	}
-	if !bytes.Equal(s.objects[imagecatalog.LatestKey(def)], s.objects[key]) {
-		t.Fatal("latest pointer wasn't updated")
 	}
 	if _, err := imagecatalog.ParseManifest(s.objects[imagecatalog.ManifestKey(def.Name)]); err != nil {
 		t.Fatalf("published manifest doesn't parse: %v", err)
@@ -317,26 +249,30 @@ func TestPublish(t *testing.T) {
 		t.Fatalf("manifest and index weren't written last, in that order: %v", s.puts)
 	}
 
-	// Same image again: no upload, no copy, same generation.
-	s.puts, s.copies = nil, nil
+	// Same image again: no upload, same build.
+	s.puts = nil
 	m2, err := p.publish(ctx, publishRequest{def: def, imagePath: img})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(s.puts) != 2 || len(s.copies) != 0 || m2.Current != m.Current {
-		t.Fatalf("re-publish wasn't idempotent: puts %v copies %v", s.puts, s.copies)
+	if len(s.puts) != 2 || m2.Current != m.Current {
+		t.Fatalf("re-publish wasn't idempotent: puts %v", s.puts)
 	}
 
-	// A new build moves the old one into history.
+	// A new build replaces the old one, at the same key: only the current
+	// build is kept, since no sandbox backup needs an older base image.
 	m3, err := p.publish(ctx, publishRequest{def: def, imagePath: writeImage(t, "generation two")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m3.Previous) != 1 || m3.Previous[0].SHA256 != m.Current.SHA256 {
-		t.Fatalf("history: %+v", m3.Previous)
+	if m3.Current.Key != key || string(s.objects[key]) != "zstd:generation two" {
+		t.Fatalf("the new build didn't replace the old at %s: %+v", key, m3.Current)
+	}
+	if len(s.objects) != 3 {
+		t.Fatalf("the bucket holds %d objects, want the image, its manifest and the index: %v", len(s.objects), s.puts)
 	}
 
-	// Metadata-only: status changes, generations don't, nothing uploads.
+	// Metadata-only: status changes, the build does not, nothing uploads.
 	s.puts = nil
 	def.Status = imagecatalog.StatusDeprecated
 	m4, err := p.publish(ctx, publishRequest{def: def, metadataOnly: true})

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 300" width="860" height="300" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
   <title id="t">From a Dockerfile to a published image</title>
-  <desc id="d">An image directory with a Dockerfile and image.json is built with docker buildx bake into a filesystem tar, fixed up and checked, made into an ext4 with mkfs.ext4, compressed and published to a private bucket that boxctl hosts sync from and to images.boxctl.io for public download.</desc>
+  <desc id="d">An image directory with a Dockerfile and image.json is built with docker buildx bake into a filesystem tar, fixed up and checked, made into an ext4 with mkfs.ext4, compressed and published to images.onctl.sh for public download.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0L10 5L0 10z" fill="#57606a"/>
@@ -56,7 +56,7 @@
     <text x="40" y="254" font-size="12" fill="#57606a">onto the Firecracker hosts that lack it.</text>
 
     <rect x="540" y="188" width="296" height="88" rx="8" fill="#dafbe1" stroke="#4ac26b"/>
-    <text x="556" y="214" font-weight="600">images.boxctl.io — public</text>
+    <text x="556" y="214" font-weight="600">images.onctl.sh — public</text>
     <text x="556" y="236" font-size="12" fill="#57606a">Dockerfile images and the kernel.</text>
     <text x="556" y="254" font-size="12" fill="#57606a">curl | zstd -d, then onctl create -p fc</text>
   </g>

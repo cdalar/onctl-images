@@ -5,14 +5,15 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
 )
 
 // People download a fixed address and check it with the file beside it, so
-// both have to be the bundle just published; an earlier bundle has to stay
-// where its own name says.
+// both have to be the bundle just published. Only that bundle is kept: the
+// one before it is overwritten, not stored under another name.
 func TestPublishBundle(t *testing.T) {
 	m := newMemStore()
 	file := filepath.Join(t.TempDir(), "onctl-offline-x86_64.tar")
@@ -30,25 +31,26 @@ func TestPublishBundle(t *testing.T) {
 			t.Errorf("published sha %s, want %s", got, sha)
 		}
 		for key, want := range map[string]string{
-			"offline/latest/onctl-offline-x86_64.tar":          body,
-			"offline/latest/onctl-offline-x86_64.tar.sha256":   sha + "  onctl-offline-x86_64.tar\n",
-			"offline/onctl-offline-x86_64-" + sha[:7] + ".tar": body,
+			"offline/latest/onctl-offline-x86_64.tar":        body,
+			"offline/latest/onctl-offline-x86_64.tar.sha256": sha + "  onctl-offline-x86_64.tar\n",
 		} {
 			if string(m.objects[key]) != want {
 				t.Errorf("%s holds %q, want %q", key, m.objects[key], want)
 			}
 		}
 	}
-	first := sha256.Sum256([]byte("first"))
-	if key := "offline/onctl-offline-x86_64-" + hex.EncodeToString(first[:])[:7] + ".tar"; string(m.objects[key]) != "first" {
-		t.Errorf("the first bundle is gone from %s", key)
+	if len(m.objects) != 2 {
+		t.Errorf("the bucket holds %d objects, want the bundle and its checksum only: %v", len(m.objects), m.puts)
 	}
 }
 
-type failingCopy struct{ *memStore }
+type failingTarPut struct{ *memStore }
 
-func (failingCopy) Copy(context.Context, string, string, map[string]string) error {
-	return errors.New("no")
+func (f failingTarPut) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, contentType string, meta map[string]string) error {
+	if filepath.Ext(key) == ".tar" {
+		return errors.New("no")
+	}
+	return f.memStore.Put(ctx, key, body, size, contentType, meta)
 }
 
 // A checksum that doesn't match the download reads as tampering, so it must
@@ -59,7 +61,7 @@ func TestPublishBundleKeepsTheChecksumWhenItFails(t *testing.T) {
 	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := newPublisher(failingCopy{m}).publishBundle(context.Background(), file); err == nil {
+	if _, err := newPublisher(failingTarPut{m}).publishBundle(context.Background(), file); err == nil {
 		t.Fatal("no error")
 	}
 	if _, ok := m.objects["offline/latest/b.tar.sha256"]; ok {

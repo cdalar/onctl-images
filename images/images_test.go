@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/boxctl-io/boxctl-images/imagecatalog"
+	"github.com/cdalar/onctl-images/imagecatalog"
 )
 
 // TestEmbeddedDefinitionsMatchTheDirectory: the server trusts the embedded

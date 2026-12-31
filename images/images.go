@@ -8,7 +8,7 @@ package images
 import (
 	"embed"
 
-	"github.com/boxctl-io/boxctl-images/imagecatalog"
+	"github.com/cdalar/onctl-images/imagecatalog"
 )
 
 // FS holds <name>/image.json for every image in this directory.

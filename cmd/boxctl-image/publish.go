@@ -18,8 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/boxctl-io/boxctl-images/imagecatalog"
-	"github.com/boxctl-io/boxctl-images/objectstore"
+	"github.com/cdalar/onctl-images/imagecatalog"
+	"github.com/cdalar/onctl-images/objectstore"
 )
 
 // store is the slice of objectstore.Store publishing needs, so tests can
@@ -28,7 +28,6 @@ type store interface {
 	Head(ctx context.Context, key string) (objectstore.Object, error)
 	Get(ctx context.Context, key string) ([]byte, error)
 	Put(ctx context.Context, key string, body io.ReadSeeker, size int64, contentType string, metadata map[string]string) error
-	Copy(ctx context.Context, src, dst string, metadata map[string]string) error
 	List(ctx context.Context, prefix string) ([]string, error)
 }
 
@@ -66,12 +65,10 @@ type publishRequest struct {
 
 // publish makes the bucket hold req's image and a manifest describing it:
 //
-//  1. Unless metadata-only, upload the image to its
-//     sha-named key -- skipped when that key already holds this exact
-//     image, so a re-run is cheap -- and refresh the name-based latest
-//     pointer the server still fetches from.
-//  2. Write catalog/<name>.json from image.json and that generation,
-//     keeping the previous current generation in the history.
+//  1. Unless metadata-only, upload the image to its one key
+//     (images/latest/<file>.zst), over the build before it -- skipped
+//     when the key already holds this exact image, so a re-run is cheap.
+//  2. Write catalog/<name>.json from image.json and that build.
 //
 // The object always lands before the manifest naming it, so a reader
 // never sees a manifest pointing at something that isn't there.
@@ -139,7 +136,7 @@ func (p *publisher) writeIndex(ctx context.Context) error {
 
 // currentManifest returns the published manifest for name, or nil if
 // there isn't one yet. One that exists but doesn't parse is an error, not
-// "none": overwriting it would drop its generation history.
+// "none": a metadata-only publish needs the build it describes.
 func (p *publisher) currentManifest(ctx context.Context, name string) (*imagecatalog.Manifest, error) {
 	data, err := p.store.Get(ctx, imagecatalog.ManifestKey(name))
 	if errors.Is(err, objectstore.ErrNotFound) {
@@ -150,7 +147,7 @@ func (p *publisher) currentManifest(ctx context.Context, name string) (*imagecat
 	}
 	m, err := imagecatalog.ParseManifest(data)
 	if err != nil {
-		return nil, fmt.Errorf("the published %s doesn't parse, so publishing would lose its history: %w", imagecatalog.ManifestKey(name), err)
+		return nil, fmt.Errorf("the published %s doesn't parse: %w", imagecatalog.ManifestKey(name), err)
 	}
 	return &m, nil
 }
@@ -166,33 +163,19 @@ func (p *publisher) upload(ctx context.Context, def imagecatalog.Definition, ima
 			def.Name, size>>20, p.minDiskBytes>>20)
 	}
 
-	key := imagecatalog.ObjectKey(def, sha)
+	key := imagecatalog.ObjectKey(def)
 	meta := map[string]string{metaSHA256: sha}
 	obj, err := p.store.Head(ctx, key)
 	switch {
 	case err == nil && obj.Metadata[metaSHA256] == sha:
 		log.Printf("%s already holds this image; not uploading it again", key)
 	case err == nil || errors.Is(err, objectstore.ErrNotFound):
+		// Over the previous build, if any: only the current one is kept.
 		if err := p.uploadCompressed(ctx, def, imagePath, key, meta); err != nil {
 			return nil, err
 		}
 	default:
 		return nil, err
-	}
-
-	// Transitional: the server fetches images/latest/<file>.zst by name
-	// until it reads manifests. Skip the copy (R2 duplicates the bytes at
-	// ~18 MiB/s) when the pointer already holds this image.
-	latest := imagecatalog.LatestKey(def)
-	if obj, err := p.store.Head(ctx, latest); err == nil && obj.Metadata[metaSHA256] == sha {
-		log.Printf("%s already holds this image", latest)
-	} else if err != nil && !errors.Is(err, objectstore.ErrNotFound) {
-		return nil, err
-	} else {
-		log.Printf("updating %s", latest)
-		if err := p.store.Copy(ctx, key, latest, meta); err != nil {
-			return nil, err
-		}
 	}
 
 	return &imagecatalog.Generation{SHA256: sha, SizeBytes: size, Key: key, PublishedAt: p.now().UTC(), GitSHA: gitSHA}, nil
