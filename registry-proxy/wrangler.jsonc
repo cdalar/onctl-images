@@ -1,0 +1,11 @@
+// cr.onctl.sh: the images' container registry address (src/index.js).
+// Deployed by hand: `npx wrangler deploy` in this directory, logged in to
+// the Cloudflare account that has the onctl.sh zone.
+{
+  "name": "onctl-registry-proxy",
+  "main": "src/index.js",
+  "compatibility_date": "2026-08-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "cr.onctl.sh", "custom_domain": true }],
+  "observability": { "enabled": true }
+}
