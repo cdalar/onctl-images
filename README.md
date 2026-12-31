@@ -35,8 +35,10 @@ sha256 a download must unpack to and its size. Only the current build of
 an image is kept: a new one replaces it at the same address;
 [`index.json`](https://images.onctl.sh/index.json) lists the names, and
 `onctl images -p fc` prints them.
-`claude-agent` and `claude-agent-go` are also container images, at
-`ghcr.io/cdalar/claude-agent` and `ghcr.io/cdalar/claude-agent-go`.
+Each rootfs image is also a container image, `ghcr.io/cdalar/<name>`
+(`ghcr.io/cdalar/debian-slim`), for amd64 and arm64: what onctl's `ac`
+provider runs on a Mac, where it is named in full
+(`onctl create -p ac --image ghcr.io/cdalar/debian-slim`).
 
 ## A host without internet access
 

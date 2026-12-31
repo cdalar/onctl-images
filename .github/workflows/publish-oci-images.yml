@@ -1,21 +1,26 @@
 name: publish-oci-images
 
-# Publishes images/claude-agent and images/claude-agent-go as OCI images,
-# ghcr.io/cdalar/claude-agent and ghcr.io/cdalar/claude-agent-go,
-# for linux/amd64 and linux/arm64. build-fc-images.yml turns the same
-# Dockerfiles into the ext4 rootfs Firecracker boxes boot and is unchanged;
-# this is for runtimes that take a container image instead -- onctl's ac
-# provider runs them as Apple containers on a Mac (arm64, hence the second
-# platform), and gets sshd, tmux, git, gh and Claude Code (plus Go, for the
-# -go image) ready-made rather than installing them on every new sandbox.
+# Publishes every image built from a Dockerfile here as an OCI image too,
+# ghcr.io/cdalar/<image>, for linux/amd64 and linux/arm64.
+# build-fc-images.yml turns the same Dockerfiles into the ext4 rootfs
+# Firecracker boxes boot and is unchanged; this is for runtimes that take a
+# container image instead -- onctl's ac provider runs them as Apple
+# containers on a Mac (arm64, hence the second platform), where a name from
+# images.onctl.sh means nothing. claude-agent has sshd, tmux, git, gh and
+# Claude Code (plus Go, for the -go image) ready-made rather than installed
+# on every new sandbox.
 #
-# The build graph (debian-slim and claude-agent as stages, images/common as
-# a context) is the one `boxctl-image build` generates for the -go image,
-# which has the other as a stage; -bake-only writes it out for the one
-# `docker buildx bake` here, which adds the platforms, the tags and the
-# push, so claude-agent's layers are built once for both. The packages are
-# public (set once in their GitHub settings, after the org allowed public
-# packages), so `container run` pulls them with no login.
+# Which images is `boxctl-image matrix -oci`, not a list here: the ones
+# build-fc-images.yml rebuilds for the same push, so the container image
+# and the rootfs come from the same sources -- without vscode, which isn't
+# published anywhere (its license), and without the kernel and the Windows
+# image, which have no Dockerfile.
+#
+# The build graph (an image's FROM images as stages, images/common as a
+# context) is the one `boxctl-image build` generates; -bake-only writes it
+# out for the `docker buildx bake` here, which adds the platforms, the tags
+# and the push. A new package starts private: make it public once in its
+# GitHub settings, so `container run` pulls it with no login.
 
 permissions:
   contents: read
@@ -25,25 +30,66 @@ on:
   push:
     branches: [main]
     paths:
-      - images/claude-agent/**
-      - images/claude-agent-go/**
-      - images/debian-slim/**
-      - images/common/**
+      - "images/**"
       - cmd/boxctl-image/**
       - .github/workflows/publish-oci-images.yml
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      images:
+        description: "Images to build and push: comma-separated names, or 'all'"
+        default: all
+
+# One run at a time: two runs pushing the same image would race on its
+# latest tag.
+concurrency:
+  group: publish-oci-images
+  cancel-in-progress: false
 
 env:
-  # The image whose bake file has every target; the others are its stages.
-  IMAGE: claude-agent-go
-  IMAGES: claude-agent claude-agent-go
   REGISTRY: ghcr.io/cdalar
 
 jobs:
+  plan:
+    name: Plan
+    runs-on: onctl-2
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+      count: ${{ steps.matrix.outputs.count }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          # The whole history, so the push's before-sha is there to diff.
+          fetch-depth: 0
+
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Decide what to push
+        id: matrix
+        env:
+          ONLY: ${{ inputs.images }}
+          SINCE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            go run ./cmd/boxctl-image matrix -oci -only "$ONLY" | tee -a "$GITHUB_OUTPUT"
+          else
+            go run ./cmd/boxctl-image matrix -oci -since "$SINCE" | tee -a "$GITHUB_OUTPUT"
+          fi
+
   build-and-push:
-    name: Build and push claude-agent, claude-agent-go
+    name: Build and push (${{ matrix.image }})
+    needs: plan
+    if: needs.plan.outputs.count != '0'
     runs-on: onctl-2
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - name: Check out code
         uses: actions/checkout@v7
@@ -70,21 +116,23 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Write the bake file
+        env:
+          IMAGE: ${{ matrix.image }}
         run: go run ./cmd/boxctl-image build "$IMAGE" -bake-only "$RUNNER_TEMP/bake.json"
 
       - name: Build and push
         env:
+          IMAGE: ${{ matrix.image }}
           BUILDX_BAKE_ENTITLEMENTS_FS: "0"
         run: |
           set -euo pipefail
           short=$(git rev-parse --short=7 "$GITHUB_SHA")
-          set -- --set '*.platform=linux/amd64' --set '*.platform=linux/arm64'
-          for image in $IMAGES; do
-            set -- "$@" \
-              --set "$image.tags=$REGISTRY/$image:latest" \
-              --set "$image.tags=$REGISTRY/$image:sha-$short" \
-              --set "$image.cache-from=type=gha,scope=$image" \
-              --set "$image.cache-to=type=gha,scope=$image,mode=max"
-          done
-          # shellcheck disable=SC2086 # IMAGES is a word list
-          docker buildx bake -f "$RUNNER_TEMP/bake.json" $IMAGES --push "$@"
+          # A bake target can't have the dots an image name can
+          # (ubuntu-26.04 is ubuntu-26_04 in the bake file).
+          target=${IMAGE//./_}
+          docker buildx bake -f "$RUNNER_TEMP/bake.json" "$target" --push \
+            --set '*.platform=linux/amd64' --set '*.platform=linux/arm64' \
+            --set "$target.tags=$REGISTRY/$IMAGE:latest" \
+            --set "$target.tags=$REGISTRY/$IMAGE:sha-$short" \
+            --set "$target.cache-from=type=gha,scope=$IMAGE" \
+            --set "$target.cache-to=type=gha,scope=$IMAGE,mode=max"

@@ -26,6 +26,15 @@ const workflowFile = ".github/workflows/build-fc-images.yml"
 // are part of each of them.
 const builderFile = "cmd/boxctl-image/build.go"
 
+// ociWorkflowFile republishes every container image when it changes, as
+// workflowFile rebuilds every box image.
+const ociWorkflowFile = ".github/workflows/publish-oci-images.yml"
+
+// unpublished are the images that are built but shared with no one:
+// vscode has Microsoft's VS Code build baked in, whose license forbids
+// publishing it.
+var unpublished = map[string]bool{"vscode": true}
+
 // built reports whether build-fc-images.yml builds d. The kernel has its
 // own workflow.
 func built(d imagecatalog.Definition) bool {
@@ -84,6 +93,32 @@ func planMatrix(imagesDir string, defs []imagecatalog.Definition, changed []stri
 		}
 	}
 	return entries
+}
+
+// planOCIMatrix decides what a push publishes as container images
+// (publish-oci-images.yml): the images planMatrix rebuilds, so the one on
+// ghcr and the rootfs on images.onctl.sh are built from the same sources.
+func planOCIMatrix(imagesDir string, defs []imagecatalog.Definition, changed []string) []matrixEntry {
+	for _, f := range changed {
+		if f == ociWorkflowFile {
+			changed = nil
+			break
+		}
+	}
+	return ociMatrix(planMatrix(imagesDir, defs, changed))
+}
+
+// ociMatrix is what of entries is pushed as a container image: not an
+// image whose definition alone changed (a container image has no catalog
+// manifest to republish), and not one that isn't published.
+func ociMatrix(entries []matrixEntry) []matrixEntry {
+	out := []matrixEntry{}
+	for _, e := range entries {
+		if e.Rebuild && !unpublished[e.Image] {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // matrixFor rebuilds exactly the named images (a manual run's input).

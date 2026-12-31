@@ -5,7 +5,7 @@
 // images bucket.
 //
 //	boxctl-image validate
-//	boxctl-image matrix [-since <git-ref>] [-images a,b|all]
+//	boxctl-image matrix [-since <git-ref>] [-images a,b|all] [-oci]
 //	boxctl-image build <name> [-out <path>] [-from-tar <tar> | -tar-only <tar> | -bake-only <json>]
 //	boxctl-image convert <ref> [-name <name>] [-out <path>] [-size-mib <n>]
 //	boxctl-image publish <name> [-image <path>] [-metadata-only] [-git-sha <sha>]
@@ -33,7 +33,7 @@ import (
 const usage = `usage:
   boxctl-image validate [-images dir] [-scripts dir]
   boxctl-image list [-images dir]
-  boxctl-image matrix [-images dir] [-since ref] [-only a,b|all]
+  boxctl-image matrix [-images dir] [-since ref] [-only a,b|all] [-oci]
   boxctl-image build <name> [-images dir] [-out path] [-from-tar tar | -tar-only tar | -bake-only json]
   boxctl-image convert <ref> [-images dir] [-name name] [-out path] [-size-mib n] [-no-service] [-from-tar tar | -tar-only tar]
   boxctl-image publish <name> [-images dir] [-image path] [-metadata-only] [-git-sha sha]
@@ -116,6 +116,7 @@ func runMatrix(args []string) error {
 	imagesDir := fs.String("images", "images", "directory of image definitions")
 	since := fs.String("since", "", "git ref to diff HEAD against; empty rebuilds everything")
 	only := fs.String("only", "", "comma-separated images to rebuild, or 'all'; overrides -since")
+	oci := fs.Bool("oci", false, "plan publish-oci-images.yml instead: the images to push as container images")
 	_ = fs.Parse(args)
 
 	defs, err := imagecatalog.LoadDefinitions(*imagesDir)
@@ -128,12 +129,21 @@ func runMatrix(args []string) error {
 		if err != nil {
 			return err
 		}
+		for _, e := range entries {
+			if *oci && unpublished[e.Image] {
+				return fmt.Errorf("%q isn't published", e.Image)
+			}
+		}
 	} else {
 		var changed []string
 		if *only == "" {
 			changed = changedFiles(*since)
 		}
-		entries = planMatrix(*imagesDir, defs, changed)
+		if *oci {
+			entries = planOCIMatrix(*imagesDir, defs, changed)
+		} else {
+			entries = planMatrix(*imagesDir, defs, changed)
+		}
 	}
 	out, err := githubOutput(entries)
 	if err != nil {
