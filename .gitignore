@@ -4,3 +4,5 @@ scripts/images/.env.local
 *.ext4
 *.vmlinux
 /boxctl-image
+# wrangler's local state
+.wrangler/

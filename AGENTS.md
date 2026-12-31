@@ -20,6 +20,9 @@ is why boxctl-images keeps every build and this doesn't.
   boxctl-vms depends on this package; keep its exported API stable and
   bump the dependency there when it changes. `SmallestBoxDiskMiB` mirrors
   the server's smallest box size, checked by a test in boxctl-vms.
+- `registry-proxy`: the Cloudflare Worker behind `cr.onctl.sh`, which
+  serves `ghcr.io/cdalar/<name>` as `cr.onctl.sh/<name>`. Deployed by
+  hand (`npx wrangler deploy`); nothing in CI runs or tests it.
 - `objectstore`: the S3/R2 client `publish` uses (boxctl-vms uses it too).
 
 CI: `build.yml`/`lint.yml` on every PR; `build-fc-images.yml` and

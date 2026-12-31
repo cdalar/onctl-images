@@ -213,6 +213,15 @@ on every PR. Publishing needs the `CF_ACCESS_KEY`, `CF_SECRET_ACCESS_KEY`
 and `CF_S3_ENDPOINT` repository secrets; `publish-oci-images.yml` pushes
 to ghcr with the workflow's own token.
 
+`registry-proxy/` is the Cloudflare Worker behind `cr.onctl.sh`, the
+container images' own address: `cr.onctl.sh/<name>` is
+`ghcr.io/cdalar/<name>`, read-only and with no login. Manifests pass
+through it; a layer is ghcr's redirect to GitHub's storage, so the
+images stay on ghcr and only their name is onctl's. No workflow deploys
+it: `npx wrangler deploy` in that directory, logged in to the Cloudflare
+account that has the `onctl.sh` zone. `npx wrangler dev` runs it locally
+(`container image pull --scheme http 127.0.0.1:8787/debian-slim`).
+
 `offline-bundle.yml` is the exception, on GitHub's own runners, which have
 KVM: it makes onctl's offline bundle from the published images, installs it,
 boots a box from it, and uploads it to the public bucket with `boxctl-image
