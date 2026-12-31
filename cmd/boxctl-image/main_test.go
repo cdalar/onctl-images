@@ -68,6 +68,32 @@ func TestPlanMatrix(t *testing.T) {
 	}
 }
 
+// The container images follow the box images: whatever rebuilds a rootfs
+// republishes its container image, so the two never drift apart. What
+// differs is what there is nothing to push for.
+func TestPlanOCIMatrix(t *testing.T) {
+	d := defs(t)
+	everything := "alpine:true,claude-agent:true,claude-agent-go:true,debian-slim:true,desktop:true,openai-agents:true,opencode-local:true,ubuntu-26.04:true"
+	cases := map[string]struct {
+		changed []string
+		want    string
+	}{
+		"everything, but vscode: its license forbids publishing it": {nil, everything},
+		"its own workflow":                   {[]string{ociWorkflowFile}, everything},
+		"the box images' workflow isn't its": {[]string{workflowFile}, everything},
+		"a definition alone pushes nothing":  {[]string{"images/debian-slim/image.json"}, ""},
+		"a Dockerfile, and what is FROM it":  {[]string{"images/debian-slim/Dockerfile"}, "claude-agent:true,claude-agent-go:true,debian-slim:true,openai-agents:true,opencode-local:true"},
+		"desktop, without vscode FROM it":    {[]string{"images/desktop/xstartup"}, "desktop:true"},
+		"the kernel isn't a container image": {[]string{"images/onctl-kernel/image.json"}, ""},
+		"unrelated":                          {[]string{"README.md"}, ""},
+	}
+	for name, c := range cases {
+		if got := names(planOCIMatrix("../../images", d, c.changed)); got != c.want {
+			t.Errorf("%s: got %q, want %q", name, got, c.want)
+		}
+	}
+}
+
 func TestPlanMatrixRetired(t *testing.T) {
 	d := defs(t)
 	for i := range d {

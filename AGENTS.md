@@ -4,7 +4,7 @@ The images an onctl box boots, and the tool that builds and publishes
 them to the R2 bucket behind images.onctl.sh. Copied from
 boxctl-io/boxctl-images (with its history) so onctl's images have their
 own home: Firecracker boxes boot the ext4 rootfs images, and onctl's
-`ac` provider the `claude-agent` OCI image on ghcr. Only the current build
+`ac` provider the same images as OCI images on ghcr. Only the current build
 of each image is published: a new one replaces it at the same key. Boxes
 here are sandboxes, with no backup that needs its exact base image, which
 is why boxctl-images keeps every build and this doesn't.
@@ -24,8 +24,8 @@ is why boxctl-images keeps every build and this doesn't.
 
 CI: `build.yml`/`lint.yml` on every PR; `build-fc-images.yml` and
 `build-fc-kernel.yml` bake and publish to R2 on a push to main that
-changes an image; `publish-oci-images.yml` pushes `claude-agent` to
-`ghcr.io/cdalar/claude-agent` for amd64 and arm64. `offline-bundle.yml` makes and
+changes an image; `publish-oci-images.yml` pushes each Dockerfile image a
+push rebuilds to `ghcr.io/cdalar/<name>` for amd64 and arm64 (not `vscode`). `offline-bundle.yml` makes and
 publishes onctl's offline bundle, on GitHub's runners (it needs KVM). The
 rest run on the `onctl-2` self-hosted pool (the onctl-runners GitHub App must be
 installed on this repository). Publishing needs the `CF_ACCESS_KEY`,

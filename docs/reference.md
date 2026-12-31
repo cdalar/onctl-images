@@ -11,9 +11,10 @@ consumes them:
   the published catalog, and [`objectstore`](../objectstore) to reach R2.
 - **onctl's `ac` provider** (Apple containers on a Mac) runs
   `claude-agent` as an OCI image, `ghcr.io/cdalar/claude-agent`, built
-  for amd64 and arm64 by `publish-oci-images.yml` from the same Dockerfile;
-  `ghcr.io/cdalar/claude-agent-go` is published the same way, for a Go
-  project (`onctl -p ac claude --image ghcr.io/cdalar/claude-agent-go`).
+  for amd64 and arm64 by `publish-oci-images.yml` from the same Dockerfile.
+  Every other Dockerfile image is published the same way, as
+  `ghcr.io/cdalar/<name>` (`onctl -p ac claude --image ghcr.io/cdalar/claude-agent-go`
+  for a Go project) -- all but `vscode`, which isn't published at all.
 
 The short version, with download links, is the [README](../README.md).
 CI publishes the Dockerfile-built images and the kernel to the public
@@ -124,12 +125,15 @@ still has its own list of base images.
 
 **The build graph, for a build of your own:** `boxctl-image build <name>
 -bake-only /tmp/bake.json` writes the `docker buildx bake` file `build`
-generates and stops. `publish-oci-images.yml` uses it to build
-`claude-agent` for `linux/amd64` and `linux/arm64` and push it to
-`ghcr.io/cdalar/claude-agent` -- the same Dockerfile as the box image,
+generates and stops. `publish-oci-images.yml` uses it to build each
+image for `linux/amd64` and `linux/arm64` and push it to
+`ghcr.io/cdalar/<name>` -- the same Dockerfile as the box image,
 as a container image for runtimes that take one (onctl's `ac` provider
-runs it as an Apple container, with sshd, tmux (or herdr), git, gh and
-Claude Code ready instead of installed on every new sandbox).
+runs `claude-agent` as an Apple container, with sshd, tmux (or herdr),
+git, gh and Claude Code ready instead of installed on every new sandbox).
+Which images a push republishes is `boxctl-image matrix -oci`: the ones
+`build-fc-images.yml` rebuilds for it. A new image's package on ghcr
+starts private; make it public once, in its settings on GitHub.
 
 **Converting a container image:** `boxctl-image convert <ref>` makes a
 box image out of any image Docker can pull -- Docker Hub, GHCR, ECR,
