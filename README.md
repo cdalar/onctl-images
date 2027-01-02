@@ -16,6 +16,7 @@ Anyone can download these:
 | `openai-agents` | Debian Slim plus Node.js and the Codex CLI | [438 MB](https://images.onctl.sh/images/latest/openai-agents.ext4.zst) |
 | `opencode-local` | Debian Slim plus OpenCode, using the host's own models (qwen2.5-3b, gemma-4-26B) | [download](https://images.onctl.sh/images/latest/opencode-local.ext4.zst) |
 | `claude-agent` | Debian Slim plus git, gh and Claude Code | [510 MB](https://images.onctl.sh/images/latest/claude-agent.ext4.zst) |
+| `claude-agent-alpine` | `claude-agent` on Alpine: the same agent tools, musl instead of glibc | [download](https://images.onctl.sh/images/latest/claude-agent-alpine.ext4.zst) |
 | `desktop` | Ubuntu 24.04 with XFCE, TigerVNC and Firefox, the desktop running at boot | [626 MB](https://images.onctl.sh/images/latest/desktop.ext4.zst) |
 | `claude-agent-go` | `claude-agent` plus Go and gcc | [656 MB](https://images.onctl.sh/images/latest/claude-agent-go.ext4.zst) |
 | `onctl-kernel` | The guest kernel every image boots with | [11 MB](https://images.onctl.sh/kernel/latest/onctl-kernel.vmlinux.zst) |

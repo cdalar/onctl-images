@@ -1,0 +1,13 @@
+{
+  "name": "claude-agent-alpine",
+  "kind": "rootfs",
+  "provider": "fc",
+  "source": "baked",
+  "label": "Claude Agent (Alpine)",
+  "description": "Claude Agent on Alpine instead of Debian: git, gh, rsync, jq, ripgrep, make, tmux, herdr and python3, Claude Code itself, and Playwright with Alpine's Chromium and asciinema. musl and busybox, so glibc-only binaries don't run; agg on x86_64 only.",
+  "os": "alpine",
+  "features": [],
+  "size_mib": 4096,
+  "status": "available",
+  "default": false
+}

@@ -61,7 +61,12 @@ models the box's host serves -- llama-server's qwen2.5-3b on the default
 gateway's port 8081, the default, and gemma-4-26B on 8080 -- with no API key)
 and `alpine` (Alpine with OpenRC and sshd, about 30 MB of files in a
 512 MiB ext4: the smallest image, for trying out a host or an `onctl
-create -p fc` setup; `hidden`, so booted by name only), `desktop` (Ubuntu
+create -p fc` setup; `hidden`, so booted by name only),
+`claude-agent-alpine` (`FROM alpine`, with what `claude-agent` has, so
+onctl's agent setup installs nothing on it: the helper scripts both take
+from `images/agent-common`, herdr, Claude Code's musl build, and
+Playwright driving Alpine's own Chromium, since Playwright's is a glibc
+build; agg on x86_64 only), `desktop` (Ubuntu
 24.04 with XFCE, TigerVNC and Firefox, the desktop running at boot) and
 `vscode` (`FROM desktop`, plus VS Code and Python, the desktop as a
 regular user). Only the kernel has a bake script

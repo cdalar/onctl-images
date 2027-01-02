@@ -84,12 +84,14 @@ RUN curl -fsSL https://claude.ai/install.sh | bash \
 # https; ssh-style GitHub remotes -- what a repo copied from a laptop
 # usually has -- are rewritten to https so they go through it too, since
 # the box has no SSH key for GitHub.
-COPY --chmod=0755 git-credential-boxctl gh /usr/local/bin/
+# They are in images/agent-common, which claude-agent-alpine takes them
+# from too.
+COPY --from=agent-common --chmod=0755 git-credential-boxctl gh /usr/local/bin/
 # boxctl-status: a run's reports to the control plane, over the box's
 # vsock device (docs/plans/run-status.md) -- hence socat, which speaks
 # AF_VSOCK where the shell can't.
-COPY --chmod=0755 boxctl-status /usr/local/bin/
-COPY boxctl-forwarding.conf /etc/ssh/sshd_config.d/
+COPY --from=agent-common --chmod=0755 boxctl-status /usr/local/bin/
+COPY --from=agent-common boxctl-forwarding.conf /etc/ssh/sshd_config.d/
 RUN mkdir -p -m 0700 /root/.boxctl \
  && git config --system credential.https://github.com.helper boxctl \
  && git config --system url.https://github.com/.insteadOf git@github.com: \
