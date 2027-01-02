@@ -16,6 +16,9 @@ const { chromium } = require("/root/node_modules/playwright");
     fs.symlinkSync("/usr/bin/chromium", p);
   }
   // The check claude-agent's build makes, and a video, which is ffmpeg's.
+  // Not in an emulated build (the arm64 container image, built on amd64):
+  // Alpine's Chromium doesn't start under QEMU, which has no ptrace.
+  if (process.argv[2] === "no-launch") return console.log("emulated build: Chromium not launched");
   const browser = await chromium.launch();
   const context = await browser.newContext({ recordVideo: { dir: "/tmp/playwright-check" } });
   const page = await context.newPage();
@@ -25,4 +28,5 @@ const { chromium } = require("/root/node_modules/playwright");
   await browser.close();
   if (!fs.readdirSync("/tmp/playwright-check").some(f => f.endsWith(".webm"))) throw new Error("no video was recorded");
   fs.rmSync("/tmp/playwright-check", { recursive: true });
+  console.log("Playwright launched Chromium " + browser.version());
 })().catch(e => { console.error(e); process.exit(1); });
