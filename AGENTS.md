@@ -14,6 +14,8 @@ is why boxctl-images keeps every build and this doesn't.
   without one. Only the kernel has a bake script
   (`scripts/images/bake-kernel-image.sh`). `images/common/install.sh`
   is what every box rootfs needs; every Dockerfile runs it first.
+  `images/agent-common` is the box side of GitHub forwarding and run
+  status, which `claude-agent` and `claude-agent-alpine` both copy in.
 - `cmd/boxctl-image`: `validate`, `matrix`, `build`, `convert`,
   `publish`, `publish-bundle`. See README.md, docs/reference.md and docs/plans/.
 - `imagecatalog`: the definitions and the published manifests' schema.
