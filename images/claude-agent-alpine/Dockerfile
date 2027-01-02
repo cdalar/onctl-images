@@ -43,12 +43,14 @@ RUN case "$TARGETARCH" in amd64) herdr=x86_64 sha=$HERDR_SHA256_amd64;; arm64) h
 # (playwright-chromium.js), so a script's `chromium.launch()` is the same
 # on both images. It is whatever version Alpine has, older than the one
 # Playwright was released with; the build fails if the two stop working
-# together. Playwright's ffmpeg is static and runs as it is.
+# together -- a build for its own architecture, that is (BUILDARCH), the
+# only kind the browser starts in. Playwright's ffmpeg is static and runs as it is.
 #
 # agg has a musl build for x86_64 only, and building it from source for
 # arm64 takes longer under emulation than the publish job has: the arm64
 # container image has asciinema without it. musl has no locales to set:
 # its C locale is UTF-8 already, which is all asciinema asks for.
+ARG BUILDARCH
 ARG PLAYWRIGHT_VERSION=1.65.0
 ARG AGG_VERSION=1.9.0
 ARG AGG_SHA256_amd64=ddcbf6ca044c8ac3a434dcb9ee89fb9e3be87209982b7c2adb55f782e8f0f390
@@ -62,7 +64,7 @@ RUN --mount=target=/boxctl \
  && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install -g "playwright@${PLAYWRIGHT_VERSION}" \
  && ln -s "$(npm root -g)" /root/node_modules \
  && playwright install ffmpeg \
- && node /boxctl/playwright-chromium.js \
+ && node /boxctl/playwright-chromium.js "$([ "$BUILDARCH" = "$TARGETARCH" ] || echo no-launch)" \
  && npm cache clean --force \
  && python3 --version && asciinema --version
 
